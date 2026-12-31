@@ -51,6 +51,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import { WebSocketServer } from 'ws';
 
+import { COLOURS } from './colours.ts';
 import { applyScheme, schemeWaiting, want } from './appearance.ts';
 import { addExtension, extensions, removeExtension } from './extensions.ts';
 import { CHOICES, chooseLanguages, chosenLanguages, DEFAULT_LANGUAGES, languageNames } from './languages.ts';
@@ -309,18 +310,19 @@ function smallPage(res: http.ServerResponse, status: number, body: string) {
 <title>CoBrowser</title>
 <link rel="icon" type="image/svg+xml" href="${LOGO_ICON}">
 <style>
-body{font:16px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f4f2;color:#1d1d1b}
-.card{background:#fff;padding:2rem;border-radius:10px;box-shadow:0 1px 4px #0002;width:min(24rem,90vw)}
-.card form+form{margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid #ddd}
-h1{font-size:1.2rem;margin:0 0 .25rem}h1.brand{display:flex;align-items:center;gap:.5rem;margin-bottom:1rem}h1.brand svg{width:2rem;height:2rem}.co{color:#2563eb}h2{font-size:1rem;margin:0 0 .25rem}p{margin:0 0 1rem;color:#555;font-size:.9rem}
+${COLOURS}
+body{font:16px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:var(--page);color:var(--ink)}
+.card{background:var(--card);padding:2rem;border-radius:10px;box-shadow:0 1px 4px #0002;width:min(24rem,90vw)}
+.card form+form{margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid var(--line)}
+h1{font-size:1.2rem;margin:0 0 .25rem}h1.brand{display:flex;align-items:center;gap:.5rem;margin-bottom:1rem}h1.brand svg{width:2rem;height:2rem}h2{font-size:1rem;margin:0 0 .25rem}p{margin:0 0 1rem;color:var(--soft);font-size:.9rem}
 label{display:block;font-size:.85rem;margin-bottom:.3rem}
-input[type=password],input[type=text],select{width:100%;box-sizing:border-box;padding:.6rem;font:inherit;border:1px solid #bbb;border-radius:6px}
-button{margin-top:.25rem;width:100%;padding:.6rem;font:inherit;border:0;border-radius:6px;background:#1d1d1b;color:#fff;cursor:pointer}
-button.danger{background:#a40000}button.plain{background:#e4e4e0;color:#1d1d1b}
-a.back{display:block;margin-bottom:1.25rem;font-size:.9rem;color:#1d1d1b}
-.err{color:#a40000;margin:0 0 1rem}.ok{color:#1a6a1a;margin:0 0 1rem}
+input[type=password],input[type=text],select{width:100%;box-sizing:border-box;padding:.6rem;font:inherit;border:1px solid var(--line);border-radius:6px}
+button{margin-top:.25rem;width:100%;padding:.6rem;font:inherit;border:0;border-radius:6px;background:var(--strong);color:var(--on-strong);cursor:pointer}
+button.danger{background:var(--stop);color:#fff}button.plain{background:var(--quiet);color:var(--ink)}
+a.back{display:block;margin-bottom:1.25rem;font-size:.9rem;color:var(--ink)}
+.err{color:var(--bad);margin:0 0 1rem}.ok{color:var(--good);margin:0 0 1rem}
 .remember{display:flex;gap:.5rem;align-items:center;margin-top:.9rem;font-size:.9rem}
-ul.ext{list-style:none;padding:0;margin:1rem 0 0}ul.ext li{display:flex;gap:.75rem;align-items:center;justify-content:space-between;padding:.4rem 0;border-top:1px solid #eee;font-size:.9rem}
+ul.ext{list-style:none;padding:0;margin:1rem 0 0}ul.ext li{display:flex;gap:.75rem;align-items:center;justify-content:space-between;padding:.4rem 0;border-top:1px solid var(--line);font-size:.9rem}
 ul.ext li button{width:auto;margin:0;padding:.3rem .7rem}
 </style></head><body><div class="card">
 ${body}
@@ -430,6 +432,7 @@ function scriptPage(res: http.ServerResponse, page: string, framed = false) {
 		ICON: LOGO_ICON,
 		HEADING: LOGO_HEADING,
 		ICONS,
+		COLOURS,
 		NOVNC: NOVNC_START.replace(/&/g, '&amp;'),
 		DAYS: String(HISTORY_DAYS)
 	};

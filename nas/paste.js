@@ -52,15 +52,18 @@ UI.clipboardReceive = (e) => {
 
 const style = document.createElement('style');
 style.textContent = `
+/* As on the user's page: mcp/src/colours.ts. */
+#paste{color-scheme:light dark;--page:#f4f4f2;--ink:#1d1d1b;--line:#ccc;--strong:#1d1d1b;--on-strong:#fff;--quiet:#e4e4e0;--bad:#a40000}
+@media (prefers-color-scheme:dark){#paste{--page:#15171c;--ink:#eceff6;--line:#434957;--strong:#eceff6;--on-strong:#15171c;--quiet:#363b47;--bad:#ff8f85}}
 body{display:flex;flex-direction:column}
 #noVNC_container{flex:1 1 0;height:auto;min-height:0}
-#paste{display:none;flex:none;font:14px/1.4 system-ui,sans-serif;background:#f4f4f2;color:#1d1d1b;border-bottom:1px solid #ccc;padding:.35rem .6rem;touch-action:manipulation}
+#paste{display:none;flex:none;font:14px/1.4 system-ui,sans-serif;background:var(--page);color:var(--ink);border-bottom:1px solid var(--line);padding:.35rem .6rem;touch-action:manipulation}
 .noVNC_connected #paste{display:block}
 #paste .row{display:flex;align-items:center;gap:.6rem}
-#paste button{font:inherit;padding:.35rem .9rem;border:0;border-radius:6px;background:#1d1d1b;color:#fff;cursor:pointer;flex:none}
-#paste button.plain{background:#e4e4e0;color:#1d1d1b}
+#paste button{font:inherit;padding:.35rem .9rem;border:0;border-radius:6px;background:var(--strong);color:var(--on-strong);cursor:pointer;flex:none}
+#paste button.plain{background:var(--quiet);color:var(--ink)}
 #paste button:disabled{opacity:.5}
-#paste .problem{color:#a40000}
+#paste .problem{color:var(--bad)}
 #paste form{margin:.35rem 0 .1rem}#paste form[hidden]{display:none}
 #paste textarea{display:block;box-sizing:border-box;width:100%;font:16px/1.4 system-ui,sans-serif;margin:.25rem 0 .4rem}
 `;

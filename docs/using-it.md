@@ -74,7 +74,7 @@ How it holds:
 
 ## Light or dark
 
-The browser follows the device you watch it on: Chrome's own Mode, so its
+Your page is light or dark as your device is. The browser on it follows the device you watch it on: Chrome's own Mode, so its
 menus and tabs, and what pages are told you prefer (`prefers-color-scheme`),
 so sites with a dark look of their own show it. Your page says which your
 device has when it opens, when it comes to the front, and when the device

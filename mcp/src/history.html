@@ -3,38 +3,39 @@
 <title>History · CoBrowser</title>
 <link rel="icon" type="image/svg+xml" href="%%ICON%%">
 <style>
+%%COLOURS%%
 *{box-sizing:border-box}
-body{font:15px/1.45 system-ui,sans-serif;margin:0;background:#f4f4f2;color:#1d1d1b}
+body{font:15px/1.45 system-ui,sans-serif;margin:0;background:var(--page);color:var(--ink)}
 main{max-width:52rem;margin:0 auto;padding:1rem}
 a{color:inherit}
 h1{font-size:1.1rem;margin:0 0 .75rem;display:flex;align-items:center;gap:.5rem}h1 svg{width:1.75rem;height:1.75rem}
 h2{font-size:1.25rem;margin:1rem 0 .25rem;overflow-wrap:anywhere}
-p{margin:.25rem 0;color:#444;overflow-wrap:anywhere}
+p{margin:.25rem 0;color:var(--soft);overflow-wrap:anywhere}
 .back{font-size:.9rem;display:inline-block;margin-bottom:.75rem}
-#error{color:#a40000}
+#error{color:var(--bad)}
 ul,ol{list-style:none;margin:1rem 0;padding:0;display:flex;flex-direction:column;gap:.75rem}
-li{background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;border-left:4px solid #bbb}
-li.running{border-left-color:#d97706}li.failed,li.stopped{border-left-color:#a40000}
+li{background:var(--card);border-radius:10px;box-shadow:0 1px 4px #0002;border-left:4px solid var(--line)}
+li.running{border-left-color:#d97706}li.failed,li.stopped{border-left-color:var(--bad)}
 #list a{display:block;padding:.8rem;text-decoration:none}#list a:hover .name{text-decoration:underline}
 .name{font-weight:600;overflow-wrap:anywhere}
 .top{display:flex;justify-content:space-between;gap:1rem}
-.time{color:#666;font-size:.85rem;white-space:nowrap;font-variant-numeric:tabular-nums}
-li p{font-size:.9rem}.given{white-space:pre-wrap;max-height:16rem;overflow:auto}li p.bad{color:#a40000}
+.time{color:var(--faint);font-size:.85rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+li p{font-size:.9rem}.given{white-space:pre-wrap;max-height:16rem;overflow:auto}li p.bad{color:var(--bad)}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:.2rem .75rem;margin:.4rem 0 0;font-size:.9rem}
-.facts dt{color:#666}.facts dd{margin:0;overflow-wrap:anywhere;min-width:0}.facts .why{font-style:italic}
+.facts dt{color:var(--faint)}.facts dd{margin:0;overflow-wrap:anywhere;min-width:0}.facts .why{font-style:italic}
 #facts{margin:.5rem 0 0}
 #actions li{padding:.8rem}
 #sites{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin:.75rem 0}
 #sites button{padding:.35rem .7rem;font-size:.9rem;max-width:100%;overflow-wrap:anywhere;text-align:left}
-#sites button[aria-pressed=true]{background:#1d1d1b;color:#fff}
+#sites button[aria-pressed=true]{background:var(--strong);color:var(--on-strong)}
 .pictures{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:.6rem}
 figure{margin:0;flex:0 1 22rem;min-width:0}
-figcaption{font-size:.85rem;color:#444;margin-bottom:.25rem;overflow-wrap:anywhere}
-.shot{position:relative;display:block;width:100%;padding:0;border:1px solid #ccc;border-radius:4px;background:#eee;cursor:zoom-in;overflow:hidden}
+figcaption{font-size:.85rem;color:var(--soft);margin-bottom:.25rem;overflow-wrap:anywhere}
+.shot{position:relative;display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:4px;background:var(--quiet);cursor:zoom-in;overflow:hidden}
 .shot img{display:block;width:100%;height:auto;min-height:3rem}
 .mark{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #e11d48;box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff;pointer-events:none}
-.button{padding:.55rem .9rem;font:inherit;border:0;border-radius:6px;background:#e4e4e0;color:#1d1d1b;cursor:pointer}
-.button.danger{background:#a40000;color:#fff}.button:disabled{opacity:.5;cursor:default}
+.button{padding:.55rem .9rem;font:inherit;border:0;border-radius:6px;background:var(--quiet);color:var(--ink);cursor:pointer}
+.button.danger{background:var(--stop);color:#fff}.button:disabled{opacity:.5;cursor:default}
 dialog{border:0;padding:0;background:#1d1d1b;color:#fff;width:100vw;height:100dvh;max-width:none;max-height:none}
 dialog[open]{display:grid;grid-template-rows:auto 1fr}
 .bar{display:flex;align-items:center;gap:.5rem;padding:.5rem}
