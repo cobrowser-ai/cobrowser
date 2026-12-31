@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>History · Cobrowser</title>
+<link rel="icon" type="image/svg+xml" href="%%ICON%%">
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.45 system-ui,sans-serif;margin:0;background:#f4f4f2;color:#1d1d1b}
+main{max-width:52rem;margin:0 auto;padding:1rem}
+a{color:inherit}
+h1{font-size:1.1rem;margin:0 0 .75rem;display:flex;align-items:center;gap:.5rem}h1 svg{width:1.75rem;height:1.75rem}
+h2{font-size:1.25rem;margin:1rem 0 .25rem;overflow-wrap:anywhere}
+p{margin:.25rem 0;color:#444;overflow-wrap:anywhere}
+.back{font-size:.9rem;display:inline-block;margin-bottom:.75rem}
+#error{color:#a40000}
+ul,ol{list-style:none;margin:1rem 0;padding:0;display:flex;flex-direction:column;gap:.75rem}
+li{background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;border-left:4px solid #bbb}
+li.running{border-left-color:#d97706}li.failed,li.stopped{border-left-color:#a40000}
+#list a{display:block;padding:.8rem;text-decoration:none}#list a:hover .name{text-decoration:underline}
+.name{font-weight:600;overflow-wrap:anywhere}
+.top{display:flex;justify-content:space-between;gap:1rem}
+.time{color:#666;font-size:.85rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+li p{font-size:.9rem}.given{white-space:pre-wrap;max-height:16rem;overflow:auto}li p.bad{color:#a40000}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:.2rem .75rem;margin:.4rem 0 0;font-size:.9rem}
+.facts dt{color:#666}.facts dd{margin:0;overflow-wrap:anywhere;min-width:0}.facts .why{font-style:italic}
+#facts{margin:.5rem 0 0}
+#actions li{padding:.8rem}
+#sites{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin:.75rem 0}
+#sites button{padding:.35rem .7rem;font-size:.9rem;max-width:100%;overflow-wrap:anywhere;text-align:left}
+#sites button[aria-pressed=true]{background:#1d1d1b;color:#fff}
+.pictures{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:.6rem}
+figure{margin:0;flex:0 1 22rem;min-width:0}
+figcaption{font-size:.85rem;color:#444;margin-bottom:.25rem;overflow-wrap:anywhere}
+.shot{position:relative;display:block;width:100%;padding:0;border:1px solid #ccc;border-radius:4px;background:#eee;cursor:zoom-in;overflow:hidden}
+.shot img{display:block;width:100%;height:auto;min-height:3rem}
+.mark{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #e11d48;box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff;pointer-events:none}
+.button{padding:.55rem .9rem;font:inherit;border:0;border-radius:6px;background:#e4e4e0;color:#1d1d1b;cursor:pointer}
+.button.danger{background:#a40000;color:#fff}.button:disabled{opacity:.5;cursor:default}
+dialog{border:0;padding:0;background:#1d1d1b;color:#fff;width:100vw;height:100dvh;max-width:none;max-height:none}
+dialog[open]{display:grid;grid-template-rows:auto 1fr}
+.bar{display:flex;align-items:center;gap:.5rem;padding:.5rem}
+.bar p{flex:1;color:#fff;margin:0;font-size:.9rem;min-width:0}
+.stage{display:grid;place-items:center;min-height:0;min-width:0;padding:0 .5rem .5rem}
+.stage .frame{position:relative;max-width:100%;max-height:100%}
+.stage img{display:block;max-width:100%;max-height:calc(100dvh - 5rem)}
+.icon{width:1.1em;height:1.1em;vertical-align:-.2em;flex:none}
+[hidden]{display:none!important}
+#actions .name .icon{margin-right:.45rem}
+/* Over the browser on the user's page, which has its own heading and way back. */
+.framed .back,.framed h1{display:none}.framed h2{margin-top:0}
+</style></head><body>%%ICONS%%<main>
+<a class="back" href="/">&larr; Back to the browser</a>
+%%HEADING%%
+<p id="error" role="alert" hidden></p>
+<section id="overview" hidden>
+<h2>History</h2>
+<p id="keeps"></p>
+<ul id="list"></ul>
+<button id="delete-all" class="button" hidden>Delete all</button>
+</section>
+<section id="recording" hidden>
+<a href="#">&larr; All history</a>
+<h2 id="agent"></h2>
+<dl id="facts" class="facts"></dl>
+<div id="sites" role="group" aria-label="Sites: show only the actions on one" hidden></div>
+<ol id="actions"></ol>
+<button id="delete" class="button">Delete this</button>
+</section>
+</main>
+<dialog id="viewer" aria-label="Picture">
+<div class="bar"><button id="previous" class="button" aria-label="Previous picture">&larr;</button><button id="next" class="button" aria-label="Next picture">&rarr;</button><p id="caption"></p><button id="close" class="button">Close</button></div>
+<div class="stage"><div class="frame"><img id="big" alt=""><span id="big-mark" class="mark"></span></div></div>
+</dialog>
+<script nonce="%%NONCE%%">
+const $ = (id) => document.getElementById(id);
+document.body.classList.toggle('framed', top !== self);
+const DAYS = Number('%%DAYS%%');
+const WHY = {
+	user: 'you stopped it',
+	agent: 'it finished',
+	idle: 'nothing done for a while',
+	gone: 'the agent disconnected',
+	restart: 'the app restarted'
+};
+// Names, actions and addresses come from agents and websites: only ever put in as text.
+function make(tag, cls, text, parent) {
+	const e = document.createElement(tag);
+	if (cls) e.className = cls;
+	if (text) e.textContent = text;
+	parent?.append(e);
+	return e;
+}
+const day = (t) => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const clock = (t) => new Date(t).toLocaleTimeString('en-GB');
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** One of the page's icons (icons.ts), or nothing when it has none by that name. Always beside words that say the same. */
+function icon(name) {
+	if (!name || !document.getElementById(`icon-${name}`)) return null;
+	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+	svg.setAttribute('class', 'icon');
+	svg.setAttribute('aria-hidden', 'true');
+	use.setAttribute('href', `#icon-${name}`);
+	svg.append(use);
+	return svg;
+}
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const lasted = (ms) => (ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60000)} min`);
+
+/** Label and value, a row each; a row without a value is left out. */
+function facts(dl, rows) {
+	dl.replaceChildren();
+	for (const [label, text, cls] of rows) {
+		if (!text) continue;
+		make('dt', '', label, dl);
+		make('dd', cls, text, dl);
+	}
+	dl.hidden = !dl.children.length;
+	return dl;
+}
+const actionsOf = (n, failed) => `${n}${failed ? `, ${failed} failed` : ''}`;
+/** How long it went on and why it ended, or that it is going on still. */
+const timing = (r) => r.running ? [['Status', 'Going on now']] : [['Lasted', lasted(r.ended - r.started)], ['Ended', capital(WHY[r.why] ?? r.why)]];
+
+function fail(message) {
+	$('error').textContent = message;
+	$('error').hidden = !message;
+}
+
+async function get(url) {
+	const res = await fetch(url);
+	if (res.status === 401) top.location.href = '/';
+	if (res.status === 404) return null;
+	if (!res.ok) throw new Error(await res.text());
+	return res.json();
+}
+
+function showList(all) {
+	$('keeps').textContent = !DAYS
+		? 'The history is off (HISTORY_DAYS is 0).'
+		: `What agents did in the browser, kept for ${count(DAYS, 'day')}. ${all.length ? '' : 'Nothing yet.'}`;
+	$('delete-all').hidden = !all.some((r) => !r.running);
+	$('list').replaceChildren(
+		...all.map((r) => {
+			const li = make('li', r.running ? 'running' : '');
+			const a = make('a', '', '', li);
+			a.href = `#${r.id}`;
+			const top = make('div', 'top', '', a);
+			make('span', 'name', r.title || r.agent, top);
+			make('span', 'time', day(r.started), top);
+			const more = r.sites.length - 4;
+			facts(make('dl', 'facts', '', a), [
+				['Agent', r.title && r.agent],
+				['Actions', actionsOf(r.actions, r.failed)],
+				...timing(r),
+				['Sites', r.sites.slice(0, 4).join(', ') + (more > 0 ? ` and ${more} more` : '')]
+			]);
+			return li;
+		})
+	);
+}
+
+/** Every picture of the recording on screen, in order, for the viewer. */
+let pictures = [];
+let at = 0;
+const place = (mark, p) => {
+	mark.hidden = p.x === undefined;
+	if (mark.hidden) return;
+	mark.style.left = `${p.x * 100}%`;
+	mark.style.top = `${p.y * 100}%`;
+};
+const address = (id, name) => `/history/picture?${new URLSearchParams({ id, name })}`;
+
+function view(i) {
+	if (!pictures[i]) return;
+	at = i;
+	const p = pictures[i];
+	$('big').src = p.src;
+	$('big').alt = $('caption').textContent = `${clock(p.time)} · ${p.caption}`;
+	place($('big-mark'), p);
+	$('previous').disabled = i === 0;
+	$('next').disabled = i === pictures.length - 1;
+	if (!$('viewer').open) $('viewer').showModal();
+}
+$('previous').addEventListener('click', () => view(at - 1));
+$('next').addEventListener('click', () => view(at + 1));
+$('close').addEventListener('click', () => $('viewer').close());
+$('viewer').addEventListener('keydown', (e) => {
+	if (e.key === 'ArrowLeft') view(at - 1);
+	if (e.key === 'ArrowRight') view(at + 1);
+});
+
+/** Characters that do not show, or turn text around, written out: an agent could hide something with them. */
+const visible = (t) => t.replace(/[^\P{C}\n\t]|[\u2028\u2029]/gu, (c) => `\\u{${c.codePointAt(0).toString(16)}}`);
+
+function actionItem(id, a, before) {
+	const li = make('li', a.status ?? 'running');
+	const top = make('div', 'top', '', li);
+	// What it really did on top; the reason is only the agent's claim, so in quotes under it.
+	const name = make('span', 'name', capital(a.what), top);
+	const sign = icon(a.kind);
+	if (sign) name.prepend(sign);
+	make('span', 'time', clock(a.at), top);
+	facts(make('dl', 'facts', '', li), [
+		['Its reason', a.why && `“${a.why}”`, 'why'],
+		...(a.details ?? []).map(([label, t]) => [label, visible(t), 'given']),
+		[a.details ? 'Page after it' : 'Page', a.url, 'given']
+	]);
+	if (!a.status) make('p', '', 'Running now', li);
+	if (a.status === 'stopped') make('p', 'bad', 'Access ended while this ran: it may have happened in part.', li);
+	if (a.status === 'failed') make('p', 'bad', `Failed: ${a.error || 'no reason given'}`, li);
+	const row = make('div', 'pictures');
+	const mine = [];
+	const add = (p) => {
+		mine.push(p);
+		const figure = make('figure', '', '', row);
+		make('figcaption', '', p.label, figure);
+		const b = make('button', 'shot', '', figure);
+		const img = make('img', '', '', b);
+		img.loading = 'lazy';
+		img.alt = p.caption;
+		img.src = p.src;
+		place(make('span', 'mark', '', b), p);
+		b.addEventListener('click', () => view(pictures.indexOf(p)));
+	};
+	for (const c of a.clicks ?? []) {
+		add({ src: address(id, c.picture), label: c.what === 'click' ? 'Before the click' : `Before: ${c.what}`, caption: `${capital(a.what)} · before: ${c.what}`, time: a.at, x: c.x, y: c.y });
+	}
+	const last = a.clicks?.at(-1)?.picture ?? before;
+	if (a.picture && a.picture !== last) {
+		add({ src: address(id, a.picture), label: 'After', caption: `${capital(a.what)} · after`, time: a.at + a.ms });
+	}
+	if (row.children.length) li.append(row);
+	if (a.picture && a.picture === last) make('p', '', 'The page looked the same after it.', li);
+	if (a.missing && a.status !== 'stopped') make('p', '', `A picture is missing: ${a.missing}`, li);
+	return { li, mine };
+}
+
+const siteOf = (a) => (a.url && URL.canParse(a.url) ? new URL(a.url).hostname : '');
+
+/** The site whose actions are shown; all of them when empty. */
+let site = '';
+/** The sites the actions ended on, the first visited first. A button shows only its own actions, or all again. */
+function showSites(actions) {
+	const counts = new Map();
+	for (const a of actions) if (siteOf(a)) counts.set(siteOf(a), (counts.get(siteOf(a)) ?? 0) + 1);
+	const box = $('sites');
+	box.hidden = !counts.size;
+	// Changed in place: a running recording is read again while a button may have the focus.
+	if (!box.children.length) make('span', '', 'Sites:', box);
+	[...counts].forEach(([host, n], i) => {
+		let b = box.children[i + 1];
+		if (!b) {
+			b = make('button', 'button', '', box);
+			b.dataset.site = host;
+			b.addEventListener('click', () => {
+				site = site === host ? '' : host;
+				filterActions();
+			});
+		}
+		b.textContent = `${host} (${n})`;
+		b.title = count(n, 'action');
+	});
+}
+
+/** Hides the actions on other sites; the viewer goes through the pictures that are left. */
+function filterActions() {
+	for (const b of $('sites').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.site === site));
+	for (const i of items.values()) i.li.hidden = !!site && i.site !== site;
+	pictures = [...items.values()].filter((i) => !i.li.hidden).flatMap((i) => i.mine);
+}
+
+// Kept while they stay the same, so pictures do not flash when a running one is read again.
+let items = new Map();
+function showRecording(r) {
+	$('agent').textContent = r.title || r.agent;
+	const failed = r.actions.filter((a) => a.status === 'failed').length;
+	facts($('facts'), [
+		['Agent', r.title && r.agent],
+		['Started', day(r.started)],
+		...timing(r),
+		['Actions', actionsOf(r.actions.length, failed)],
+		['You allowed', r.asked && capital(r.asked)],
+		['Session', r.session]
+	]);
+	$('delete').hidden = r.running;
+	const current = pictures[at];
+	let before;
+	for (const a of r.actions) {
+		const key = JSON.stringify([a, before]);
+		const old = items.get(a.n);
+		if (old?.key !== key) {
+			const item = { key, site: siteOf(a), ...actionItem(r.id, a, before) };
+			items.set(a.n, item);
+			if (old) old.li.replaceWith(item.li);
+			else $('actions').append(item.li);
+		}
+		before = a.picture ?? a.clicks?.at(-1)?.picture ?? before;
+	}
+	showSites(r.actions);
+	filterActions();
+	if ($('viewer').open) $('next').disabled = pictures.indexOf(current) === pictures.length - 1;
+}
+
+let shown = null;
+let turn = 0;
+let timer;
+async function load() {
+	clearTimeout(timer);
+	const mine = ++turn;
+	const id = location.hash.slice(1);
+	if (id !== shown) {
+		shown = id;
+		items = new Map();
+		pictures = [];
+		at = 0;
+		site = '';
+		$('sites').replaceChildren();
+		$('actions').replaceChildren();
+		$('viewer').close();
+		scrollTo(0, 0);
+	}
+	let again = true;
+	try {
+		const data = await get(id ? `/history/recording?${new URLSearchParams({ id })}` : '/history/list');
+		if (mine !== turn) return;
+		fail(data ? '' : 'That is no longer in the history.');
+		if (!data) again = false;
+		else if (id) {
+			showRecording(data);
+			again = data.running;
+		} else showList(data);
+		$('overview').hidden = !!id;
+		$('recording').hidden = !id || !data;
+	} catch (err) {
+		if (mine !== turn) return;
+		fail(`The history could not be read: ${err.message}`);
+	}
+	if (again) timer = setTimeout(load, id ? 3000 : 10000);
+}
+
+async function remove(id, question) {
+	if (!confirm(question)) return;
+	try {
+		const res = await fetch('/history/delete', { method: 'POST', body: new URLSearchParams({ id }) });
+		if (!res.ok) throw new Error(await res.text());
+		if (location.hash.length > 1) location.hash = '';
+		else await load();
+	} catch (err) {
+		fail(`That did not work: ${err.message}`);
+	}
+}
+$('delete').addEventListener('click', () => remove(shown, 'Delete this recording and its pictures?'));
+$('delete-all').addEventListener('click', () => remove('all', 'Delete all recordings and their pictures? One that is going on now stays.'));
+
+addEventListener('hashchange', load);
+load();
+</script>
+</body></html>

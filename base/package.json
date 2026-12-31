@@ -1,0 +1,14 @@
+{
+  "name": "cobrowser-base",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The base of Cobrowser's image: Chrome's launcher, the screen, VNC and the policy",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

@@ -1,0 +1,129 @@
+# Cobrowser: a real Chrome on your home connection, with an MCP server that
+# agents on any device add by URL.
+#
+# On TrueNAS: Apps > Discover Apps > Custom App > Install via YAML, paste this
+# file and fill in the values below. Then point a Nginx Proxy Manager host at
+# http://<server's address>:30930 (docs/truenas.md). Anywhere else, the same, then
+# `docker compose up -d`.
+services:
+  cobrowser:
+    image: ghcr.io/cobrowser-ai/cobrowser:latest
+    container_name: cobrowser
+    environment:
+      # Lets an agent connect; it can do nothing until you allow it on
+      # your page (PUBLIC_URL). Make it with `openssl rand -hex 32`, keep it here and in the
+      # agents' settings only.
+      MCP_TOKEN: "PASTE_THE_TOKEN_HERE"
+      # Opens that page. Yours alone: an agent that has it can allow itself. At
+      # least 16 characters, and not the token. Without it no agent can be
+      # allowed. Letters and digits only is easiest: Compose reads a $ as the
+      # start of a variable, even between quotes, and drops what follows. With
+      # special characters, use single quotes, $$ for each $ and '' for each '.
+      # The same goes for every value here.
+      PAGE_PASSWORD: "CHOOSE_ANOTHER"
+      # An agent's access ends after this many minutes without an action.
+      # ACCESS_IDLE_MINUTES: "15"
+      # What agents did, with pictures, is kept this many days for you to read
+      # back (History, on that page). 0 keeps nothing and deletes what there is.
+      # HISTORY_DAYS: "7"
+      # The most it takes on /data, in MB; the oldest goes first.
+      # HISTORY_MAX_MB: "500"
+      # The largest file an agent can send for a page's file field, in MB.
+      # UPLOAD_MAX_MB: "25"
+      # For the browser on that page, noVNC (its first 8 characters count).
+      VNC_PASSWORD_OWN: "CHOOSE_A_PASSWORD"
+      # The address Nginx Proxy Manager gives it, so the tools can tell an
+      # agent where you take over a page.
+      PUBLIC_URL: "https://browser.example.com"
+      # That page says when there is a newer image. This is where its link goes:
+      # the page where you stop and start this app.
+      # UPDATE_URL: "https://truenas.example.com/ui/apps/installed"
+      # 0 never asks GitHub's registry for a newer one.
+      # UPDATE_CHECK: "1"
+      # For an update button there: the same token as the updater's, at the end
+      # of this file.
+      # UPDATE_TOKEN: "PASTE_A_SECOND_TOKEN_HERE"
+      # Uncomment for MCP clients that cannot send a header (claude.ai's
+      # connectors): they then use https://.../mcp/<token>. The token ends up
+      # in the reverse proxy's access log, so leave it off when you can.
+      # MCP_PATH_TOKEN: "1"
+      # The time zone and languages the browser reports, as someone at home on
+      # this connection would: set both to your own. You can choose other
+      # languages on your page too (Extensions, languages, ...), which then win.
+      BROWSER_TIMEZONE: "Europe/London"
+      BROWSER_LANGUAGES: "en-GB,en"
+      # More sites the browser never opens, on top of the built-in email, money,
+      # government and password-manager list: comma-separated domains.
+      # BLOCKED_SITES: "example-bank.com,mail.example.org"
+      # Your notes for sites the agent uses often, one per line,
+      # `domain: note`. An agent gets a site's notes the first time it lands
+      # there in a session. (Notes an agent writes at your request wait for your
+      # OK on your page, and are kept on /data, apart from these.)
+      # SITE_NOTES: |
+      #   shop.example.com: Prices are without VAT until you choose a country.
+    ports:
+      # MCP and noVNC, for the reverse proxy. Agents need the token, your page its password.
+      - "30930:8930"
+    volumes:
+      - cobrowser-data:/data
+    # For one rule in the container's own network, set as it starts: Chrome's
+    # own user reaches the proxy and nothing else, also when a page has taken
+    # Chrome over. The start script gives the capability up again as soon as
+    # the rule is set, so Chrome, the proxy and the MCP server run without it.
+    # Without these two lines the app runs as before, and its log says that
+    # the rule is not there.
+    cap_add:
+      - NET_ADMIN
+    # For Chrome's sandbox, which keeps a page that takes its own process over
+    # away from your sign-ins, the network and the rest of Chrome. Docker's
+    # filter of system calls refuses what it takes. This turns that filter off,
+    # and the start script puts on its own before anything else runs: the
+    # same, all but what the sandbox needs. Without these two lines the app
+    # runs as before, without the sandbox, and its log says so. With an older
+    # image, which has no filter of its own, they would leave it with none:
+    # the log then has no line that starts with [own filter].
+    security_opt:
+      - seccomp=unconfined
+    shm_size: 512m
+    # The browser runs noticeably better with 4 GB than with 2.
+    mem_limit: 4g
+    restart: unless-stopped
+    # TrueNAS's Update button is for catalog apps only. This fetches the newest
+    # image whenever the app is deployed: Edit > Save, or stop and start.
+    pull_policy: always
+
+  # The update button on your page, off unless you uncomment this and
+  # UPDATE_TOKEN above. It has TrueNAS fetch the newest image and start this app
+  # again. It is a container of its own because its key can change every app on
+  # the NAS, which the container with the browser should never hold. Read
+  # "The update button" in docs/truenas.md first.
+  # updater:
+  #   image: ghcr.io/cobrowser-ai/cobrowser:latest
+  #   container_name: cobrowser-updater
+  #   entrypoint: ["tini", "--", "node", "/cobrowser/mcp/src/updater.ts"]
+  #   environment:
+  #     # Not MCP_TOKEN: another one, from `openssl rand -hex 32`.
+  #     UPDATE_TOKEN: "PASTE_A_SECOND_TOKEN_HERE"
+  #     # TrueNAS's own https address and port, not a reverse proxy's: a proxy
+  #     # that passes the key on over http makes TrueNAS revoke it.
+  #     TRUENAS_URL: "https://192.168.1.10"
+  #     TRUENAS_USER: "cobrowser-updater"
+  #     TRUENAS_API_KEY: "PASTE_THE_KEY_HERE"
+  #     # The SHA-256 fingerprint of TrueNAS's certificate, when no authority
+  #     # signed it. Leave it out first: your page then says what to put here.
+  #     # TRUENAS_CERT_SHA256: ""
+  #     # This app's name on TrueNAS's Apps page.
+  #     TRUENAS_APP: "cobrowser"
+  #   user: "10002:10002"
+  #   read_only: true
+  #   cap_drop: [ALL]
+  #   security_opt: ["no-new-privileges:true"]
+  #   mem_limit: 256m
+  #   healthcheck:
+  #     disable: true
+  #   restart: unless-stopped
+  #   pull_policy: always
+
+# Your sign-ins, history and notes. Another name is another, empty volume.
+volumes:
+  cobrowser-data:

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview: no browser here</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.45 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#282828;color:#1d1d1b;padding:1rem}
+.window{background:#fff;border-radius:8px;overflow:hidden;width:min(56rem,100%)}
+.bar{background:#d3e3fd;padding:.6rem}.bar p{margin:0 0 .4rem;font-size:.85rem;color:#1d1d1b}.bar div{background:#fff;border-radius:99px;padding:.3rem .9rem;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{padding:1.5rem}h1{font-size:1.15rem;margin:0 0 .25rem}p{margin:0 0 1rem;color:#555}
+.buttons{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))}
+button{padding:.6rem;font:inherit;text-align:left;border:1px solid #bbb;border-radius:6px;background:#f4f4f2;cursor:pointer}
+button:disabled{opacity:.5}#error{color:#a40000}
+</style></head><body>
+<div class="window">
+<div class="bar"><p id="tab"></p><div id="address">about:blank</div></div>
+<main>
+<h1>Preview: no browser here</h1>
+<p>The live browser goes in this place. Add a made-up agent to see the page at work; an agent's access ends after 2 minutes without an action here.</p>
+<div class="buttons">
+<button data-do="finishes">Agent that does a task and finishes</button>
+<button data-do="returns">Agent that comes back with more tasks</button>
+<button data-do="quiet">Agent that goes quiet</button>
+<button data-do="busy">Agent that keeps working</button>
+<button data-do="notes">Agent that writes two site notes</button>
+<button data-do="helped">Agent that needs you to do something</button>
+<button data-do="silent">Agent that asks for nothing</button>
+<button data-do="odd">Agent with an awkward name</button>
+<button data-do="quit">Disconnect all agents</button>
+</div>
+<p id="error" role="alert"></p>
+</main></div>
+<script>
+let boot;
+async function poll() {
+	try {
+		const res = await fetch('/preview/boot');
+		if (res.ok) {
+			const now = (await res.json()).boot;
+			if (boot && now !== boot) return top.location.reload();
+			boot = now;
+			const { agents } = await (await fetch('/state')).json();
+			const at = agents.find((a) => a.shown);
+			document.getElementById('tab').textContent = at ? `Tab of ${at.name} ${at.id}` : 'Your own tab';
+			document.getElementById('address').textContent = at?.site || 'about:blank';
+		}
+	} catch {
+		// the server is restarting
+	}
+	setTimeout(poll, 700);
+}
+poll();
+for (const b of document.querySelectorAll('button')) {
+	b.addEventListener('click', async () => {
+		b.disabled = true;
+		const res = await fetch(`/preview/${b.dataset.do}`, { method: 'POST' }).catch(() => null);
+		document.getElementById('error').textContent = res?.ok ? '' : `That did not work: ${res ? await res.text() : 'no connection'}`;
+		b.disabled = false;
+	});
+}
+</script>
+</body></html>

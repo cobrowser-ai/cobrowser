@@ -1,0 +1,27 @@
+{
+  "name": "cobrowser-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP server that drives Cobrowser over CDP with patchright and a human mouse path, and leaves human checks to the user",
+  "scripts": {
+    "start": "node src/server.ts",
+    "preview": "node preview/run.ts",
+    "check": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "patchright": "^1.66.0",
+    "sharp": "^0.35.6",
+    "ws": "^8.23.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.0.2"
+  }
+}

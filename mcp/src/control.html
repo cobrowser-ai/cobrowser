@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cobrowser</title>
+<link rel="icon" type="image/svg+xml" href="%%ICON%%">
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.45 system-ui,sans-serif;margin:0;height:100dvh;display:grid;grid-template-columns:20rem 1fr;background:#f4f4f2;color:#1d1d1b}
+aside{padding:1rem;overflow-y:auto;display:flex;flex-direction:column;gap:.75rem}
+h1{font-size:1.1rem;margin:0;display:flex;align-items:center;gap:.5rem}h1 svg{width:1.75rem;height:1.75rem}
+#status{margin:0;font-weight:600}#status.on{color:#a34700}#scheme{margin:.4rem 0 0;font-size:.85rem;color:#555}
+#error{margin:0;color:#a40000}
+:is(#agents,#unused-agents){list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.75rem}
+:is(#agents,#unused-agents)>li{background:#fff;border-radius:10px;padding:.8rem;box-shadow:0 1px 4px #0002;border-left:4px solid #bbb}
+:is(#agents,#unused-agents)>li.shown{outline:2px solid #1d1d1b}
+.badges{display:flex;flex-wrap:wrap;gap:.35rem;margin:.35rem 0}
+.badge{background:#1d1d1b;color:#fff;border-radius:99px;padding:.05rem .55rem;font-size:.75rem;white-space:nowrap}
+.state{background:#e4e4e0;color:#1d1d1b}:is(.asks,.needs) .state{background:#2563eb;color:#fff}.on .state{background:#a34700;color:#fff}.done .state{background:#1a6a1a;color:#fff}
+:is(#agents,#unused-agents)>li.done{border-left-color:#1a6a1a}:is(#agents,#unused-agents)>li:is(.asks,.needs){border-left-color:#2563eb}:is(#agents,#unused-agents)>li.on{border-left-color:#d97706}
+.top{display:flex;justify-content:space-between;gap:.5rem}.name{font-weight:600;overflow-wrap:anywhere}
+.id{font-family:ui-monospace,monospace;font-size:.8rem;color:#666}
+:is(#agents,#unused-agents) p{margin:.25rem 0 0;font-size:.9rem;color:#444;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:.2rem .75rem;margin:.5rem 0 0;font-size:.9rem}
+.facts dt{color:#666}.facts dd{margin:0;overflow-wrap:anywhere}.facts .when{display:block;font-size:.8rem;color:#666}
+.facts .why{font-style:italic}
+button{margin-top:.6rem;width:100%;padding:.55rem;font:inherit;border:0;border-radius:6px;background:#1d1d1b;color:#fff;cursor:pointer}
+button.stop{background:#a40000}button:disabled{opacity:.5;cursor:default}
+#agents .need{margin:.5rem 0 0;padding:.6rem;border-radius:6px;background:#e8effd;color:#1d1d1b}.need q{display:block;font-weight:600;margin-top:.15rem}
+.row{display:flex;gap:.5rem}button.plain,a.view{background:#e4e4e0;color:#1d1d1b}
+:is(#agents,#unused-agents) .row{flex-wrap:wrap}:is(#agents,#unused-agents) .row>*{flex:1 1 auto;width:auto}
+a.view{margin-top:.6rem;padding:.55rem;border-radius:6px;text-align:center;text-decoration:none}
+#stop-all{margin:0}
+#unused summary{cursor:pointer;font-size:.9rem;color:#444;padding:.25rem 0}#unused[open] summary{margin-bottom:.5rem}#unused .hint{margin:0 0 .75rem;font-size:.9rem;color:#444}
+:is(#update,#note){background:#fff;border-radius:10px;padding:.8rem;box-shadow:0 1px 4px #0002;border-left:4px solid #1a6a1a;font-size:.9rem}
+:is(#update,#note) h2{font-size:1rem;margin:0}:is(#update,#note) p{margin:.25rem 0 0;color:#444}#update ul{margin:.4rem 0 0;padding-left:1.1rem;max-height:10rem;overflow-y:auto}#update a.view{display:block}
+#update .problem{color:#a40000;overflow-wrap:anywhere}#update progress{display:block;width:100%;margin-top:.5rem}
+#note{border-left-color:#2563eb;overflow-wrap:anywhere}#note blockquote{margin:.6rem 0;padding:.6rem;border-radius:6px;background:#f4f4f2}
+#version{margin:0;font-size:.8rem;color:#666}
+.links{margin-top:auto;font-size:.9rem;display:flex;flex-wrap:wrap;gap:.25rem 1rem}.links a{color:inherit}
+a.view[aria-current]{background:#1d1d1b;color:#fff}
+#stage{position:relative;min-width:0;min-height:0}
+iframe{display:block;border:0;width:100%;height:100%;background:#282828}
+#over{position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr;background:#f4f4f2;border-left:1px solid #ccc}
+#over .bar{padding:.6rem 1rem;border-bottom:1px solid #ccc}#over button{margin:0;width:auto;padding:.45rem .9rem}
+#over iframe{background:none}
+.earlier{margin-top:.6rem;font-size:.9rem}.earlier summary{cursor:pointer;color:#444}
+.earlier ul{list-style:none;margin:.25rem 0 0;padding:0}.earlier li{border-top:1px solid #e4e4e0}
+.earlier a{display:block;padding:.4rem .35rem;border-radius:6px;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.earlier a:hover .task{text-decoration:underline}.earlier .how{display:block;font-size:.8rem;color:#666}
+.earlier a[aria-current]{background:#1d1d1b;color:#fff}.earlier a[aria-current] .how{color:#ddd}
+.head{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+#collapse,#strip button{margin:0;width:2.25rem;height:2.25rem;padding:0;flex:none;font-weight:700}
+#strip{display:none;padding:1rem .5rem;flex-direction:column;align-items:center;gap:.6rem;overflow-y:auto}
+#strip-agents{display:flex;flex-direction:column;gap:1.1rem;padding:.4rem 0}
+#strip-agents button{border-radius:50%;background:#e4e4e0;color:#1d1d1b}
+#strip-agents button.done{background:#1a6a1a;color:#fff}#strip-agents button.on{background:#a34700;color:#fff}
+#strip #strip-note{margin-top:.4rem;border-radius:50%}:is(#strip-agents button.asks,#strip-agents button.needs,#strip-note){background:#2563eb;color:#fff;box-shadow:0 0 0 3px #f4f4f2,0 0 0 6px #2563eb}
+#strip #strip-stop:disabled{visibility:hidden}#strip #strip-error{background:#fff;color:#a40000;border:2px solid #a40000}
+.icon{width:1.1em;height:1.1em;vertical-align:-.2em;flex:none}
+[hidden]{display:none!important}
+#strip-agents .icon{width:1.1rem;height:1.1rem;vertical-align:middle}.facts dd .icon{margin-right:.35rem}
+@media (min-width:801px){body.narrow{grid-template-columns:3.25rem 1fr}.narrow aside{display:none}.narrow #strip{display:flex}}
+@media (max-width:800px){#collapse{display:none}body{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;min-height:100dvh}aside{overflow:visible}#stage{height:75dvh}#over{border-left:0}.links{margin-top:0}}
+</style></head><body>
+%%ICONS%%
+<nav id="strip" aria-label="Agents">
+<button id="expand" class="plain" title="Show the list of agents" aria-label="Show the list of agents">&raquo;</button>
+<button id="strip-stop" class="stop" title="Stop all agents" aria-label="Stop all agents" disabled>&#9632;</button>
+<button id="strip-error" hidden>!</button>
+<button id="strip-note" title="A site note waits for your OK" aria-label="A site note waits for your OK" hidden>&#9998;</button>
+<div id="strip-agents"></div>
+</nav>
+<aside>
+<div class="head">%%HEADING%%<button id="collapse" class="plain" title="Hide the list, for more room" aria-label="Hide the list, for more room">&laquo;</button></div>
+<p id="status" role="status"></p>
+<p id="scheme" class="hint" hidden></p>
+<p id="error" role="alert" hidden></p>
+<button id="stop-all" class="stop" hidden>Stop all agents</button>
+<section id="note" aria-labelledby="note-title" hidden><h2 id="note-title"></h2><p id="note-from"></p><blockquote id="note-text"></blockquote><p>If you allow it, agents get it on that site from now on, and follow it as yours.</p><div class="row"><button id="note-allow">Allow note</button><button id="note-discard" class="plain">Discard</button></div></section>
+<ul id="agents"></ul>
+<details id="unused" hidden><summary id="unused-count"></summary><p class="hint">These programs connected when they started, but have not asked for the browser.</p><ul id="unused-agents"></ul></details>
+<section id="update" aria-labelledby="update-title" hidden><h2 id="update-title">Update available</h2><p id="update-built"></p><ul id="update-changes"></ul><p><span id="update-how">To install it, stop the app and start it again.</span> Agents are disconnected and have to ask again; sign-ins, history and notes stay.</p><p id="update-problem" class="problem" hidden></p><p id="update-warning" class="problem" hidden></p><button id="update-now" hidden></button><div id="update-job" role="status" hidden><p id="update-step"></p><progress id="update-progress" max="100" aria-label="Update"></progress></div><a id="update-link" class="view" target="_blank" rel="noopener">Open the app's page</a></section>
+<div class="links"><a href="%%NOVNC%%">Browser only</a><a id="history" href="/history">History</a><a href="/browser">Extensions, languages, fresh profile, sign out</a></div>
+<p id="version" hidden></p>
+</aside>
+<div id="stage">
+<iframe id="browser" src="%%NOVNC%%" title="The browser" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<section id="over" aria-label="History" hidden><div class="bar"><button id="back">&larr; Back to the browser</button></div></section>
+</div>
+<script nonce="%%NONCE%%">
+const $ = (id) => document.getElementById(id);
+const ENDED = { user: 'You stopped its access.', agent: 'It finished and gave up its access.', idle: 'Its access ended: nothing done for a while.' };
+const cards = new Map();
+let latest = null;
+
+// The history opens over the browser, which stays connected under it. A new
+// frame each time, so opening one leaves nothing in the tab's own history.
+let frame = null;
+function openHistory(url) {
+	frame?.remove();
+	frame = document.createElement('iframe');
+	frame.title = 'History';
+	frame.src = url;
+	frame.addEventListener('load', () => {
+		frame?.contentWindow.addEventListener('hashchange', mark);
+		mark();
+	});
+	$('over').append(frame);
+	$('over').hidden = false;
+	$('browser').inert = true;
+	$('stage').scrollIntoView({ block: 'nearest' });
+	if (latest) show(latest);
+}
+function closeHistory() {
+	if (!frame) return;
+	frame.remove();
+	frame = null;
+	$('over').hidden = true;
+	$('browser').inert = false;
+	if (latest) show(latest);
+}
+/** Marks the agent whose recording is open. */
+function mark() {
+	const open = frame?.contentWindow?.location.hash.slice(1);
+	for (const view of document.querySelectorAll('#agents a, #unused-agents a')) {
+		if (open && !view.hidden && view.hash.slice(1) === open) view.setAttribute('aria-current', 'true');
+		else view.removeAttribute('aria-current');
+	}
+}
+/** Opens a link to the history over the browser, but in a new tab when asked to. */
+function overlays(link) {
+	link.addEventListener('click', (e) => {
+		if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		openHistory(link.href);
+	});
+}
+overlays($('history'));
+$('back').addEventListener('click', closeHistory);
+
+// The list folds to a strip, for more room for the browser. Remembered on this
+// device; on a narrow screen the list is above the browser and never folds.
+const NARROW = 'cobrowser-narrow';
+function setNarrow(on, remember = true) {
+	document.body.classList.toggle('narrow', on);
+	if (!remember) return;
+	try {
+		localStorage.setItem(NARROW, on ? '1' : '');
+	} catch {
+		// not kept, then
+	}
+}
+try {
+	setNarrow(localStorage.getItem(NARROW) === '1', false);
+} catch {
+	// no storage: the list shows
+}
+$('collapse').addEventListener('click', () => {
+	setNarrow(true);
+	$('expand').focus();
+});
+function expand() {
+	setNarrow(false);
+	$('collapse').focus();
+}
+$('expand').addEventListener('click', expand);
+$('strip-error').addEventListener('click', expand);
+$('strip-note').addEventListener('click', () => {
+	expand();
+	$('note').scrollIntoView({ block: 'nearest' });
+});
+const dots = new Map();
+/** One mark per agent on the strip; a click shows its card. */
+function showStrip(agents, on) {
+	$('strip-stop').disabled = !on;
+	for (const [id, dot] of dots) if (!agents.some((a) => a.id === id)) { dot.remove(); dots.delete(id); }
+	agents.forEach((a, i) => {
+		let dot = dots.get(a.id);
+		if (!dot) {
+			dot = document.createElement('button');
+			dot.addEventListener('click', () => {
+				expand();
+				cards.get(a.id)?.li.scrollIntoView({ block: 'nearest' });
+			});
+			dots.set(a.id, dot);
+		}
+		if ($('strip-agents').children[i] !== dot) $('strip-agents').insertBefore(dot, $('strip-agents').children[i] ?? null);
+		dot.className = kindOf(a);
+		dot.replaceChildren(icon(`state-${kindOf(a) || 'idle'}`));
+		dot.title = `${a.title || a.name}: ${stateOf(a)}`;
+		dot.setAttribute('aria-label', dot.title);
+	});
+}
+
+/** One of the page's icons (icons.ts), or nothing when it has none by that name. Always beside words that say the same. */
+function icon(name) {
+	if (!name || !document.getElementById(`icon-${name}`)) return null;
+	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+	svg.setAttribute('class', 'icon');
+	svg.setAttribute('aria-hidden', 'true');
+	use.setAttribute('href', `#icon-${name}`);
+	svg.append(use);
+	return svg;
+}
+
+function ago(ms) {
+	const s = Math.max(0, Math.round(ms / 1000));
+	return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
+}
+
+// Cards are kept and updated, not rebuilt, so a click never lands on a button that was just replaced.
+function card(id) {
+	const li = document.createElement('li');
+	const make = (tag, cls, parent = li) => {
+		const e = document.createElement(tag);
+		e.className = cls;
+		parent.append(e);
+		return e;
+	};
+	const top = make('div', 'top');
+	const c = { li, name: make('span', 'name', top), id: make('span', 'id', top), agent: make('p', ''), facts: make('dl', 'facts'), note: make('p', ''), buttons: {} };
+	const badges = make('div', 'badges');
+	top.after(badges);
+	c.state = make('span', 'badge state', badges);
+	c.badge = make('span', 'badge', badges);
+	c.need = make('p', 'need');
+	badges.after(c.need);
+	const [from, asked] = [document.createElement('span'), document.createElement('q')];
+	c.need.append(from, asked);
+	c.needFrom = from;
+	c.needText = asked;
+	c.id.textContent = id;
+	c.badge.textContent = 'On screen';
+	const row = make('div', 'row');
+	const row2 = make('div', 'row');
+	c.view = make('a', 'view', row2);
+	c.view.textContent = 'View what it did';
+	overlays(c.view);
+	c.earlier = make('details', 'earlier');
+	c.count = make('summary', '', c.earlier);
+	c.tasks = make('ul', '', c.earlier);
+	for (const [action, label, cls, where] of [
+		['done', 'Done, continue', '', row],
+		['cannot', "Can't do this", 'plain', row],
+		['allow', 'Allow access', '', row],
+		['stop', 'Stop access', 'stop', row],
+		['deny', 'Deny', 'plain', row],
+		['show', 'Show', 'plain', row2],
+		['archive', 'Archive', 'plain', row2]
+	]) {
+		const b = make('button', cls, where);
+		b.textContent = label;
+		b.addEventListener('click', async () => {
+			// Show waits for the action that is running, which can take a while.
+			b.disabled = true;
+			if (action === 'show') b.textContent = 'Showing…';
+			if ((await change(action, id, c.needAt)) && action === 'show') closeHistory();
+			b.textContent = label;
+			if (!c.locked) b.disabled = false;
+		});
+		c.buttons[action] = b;
+	}
+	return c;
+}
+
+/** The agent's tasks before this one, folded. Built again only when they change, so it stays open and clickable. */
+function showEarlier(c, tasks) {
+	const key = JSON.stringify(tasks);
+	if (c.shownTasks === key) return;
+	c.shownTasks = key;
+	c.earlier.hidden = !tasks.length;
+	c.count.textContent = `${tasks.length} earlier task${tasks.length === 1 ? '' : 's'}`;
+	c.tasks.replaceChildren(...tasks.map((t) => {
+		const li = document.createElement('li');
+		const a = document.createElement('a');
+		const task = document.createElement('span');
+		const how = document.createElement('span');
+		a.href = `/history#${t.id}`;
+		task.className = 'task';
+		task.textContent = t.title || 'A task without a title';
+		how.className = 'how';
+		how.textContent = `${HOW[t.ended] ?? 'Ended'} · ${day(t.started)}`;
+		a.append(task, how);
+		overlays(a);
+		li.append(a);
+		return li;
+	}));
+}
+
+/** The buttons just moved: a click meant for one must not land on another. */
+function lock(c) {
+	const all = Object.values(c.buttons);
+	for (const b of all) b.disabled = true;
+	clearTimeout(c.locked);
+	c.locked = setTimeout(() => {
+		c.locked = 0;
+		for (const b of all) b.disabled = false;
+	}, 1000);
+}
+
+/** Connected, but it never asked for anything: these are folded away under the others. */
+const unused = (a) => !a.access && !a.asked && !a.denied && !a.ended;
+
+/** Puts the cards in `list` in the server's order, moving only those out of place. Says whether it moved any. */
+function arrange(list, agents) {
+	let moved = false;
+	agents.forEach((a, i) => {
+		const { li } = cards.get(a.id);
+		if (list.children[i] === li) return;
+		list.insertBefore(li, list.children[i] ?? null);
+		moved = true;
+	});
+	return moved;
+}
+
+const HOW = { agent: '✓ Done', idle: 'Timed out', user: 'Stopped' };
+const kindOf = (a) => (a.need ? 'needs' : a.access ? 'on' : a.asked ? 'asks' : a.ended === 'agent' && !a.denied ? 'done' : '');
+const stateOf = (a) =>
+	a.need ? 'Needs you'
+	: a.access ? (a.last?.running ? 'Working' : 'Has access')
+	: a.asked ? 'Asks for access'
+	: a.denied ? 'Denied'
+	: HOW[a.ended] ?? 'Connected';
+
+const day = (ms) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const CHECK = { checked: ', the newest', failed: '. Could not check for updates', off: '', unknown: '' };
+let shownVersion = '';
+let built = 0;
+/** After an update: the new version's page says so once. */
+const UPDATED = 'cobrowser-updated';
+let updated = sessionStorage.getItem(UPDATED) !== null;
+sessionStorage.removeItem(UPDATED);
+/** The version line and the update notice, touched only when they change. */
+function showVersion(v) {
+	// Another version than this page came with: get that one's page.
+	if (v && built && v.built !== built) {
+		sessionStorage.setItem(UPDATED, '1');
+		return location.reload();
+	}
+	built = v?.built ?? 0;
+	const key = JSON.stringify(v, (k, value) => (k === 'installer' ? undefined : value));
+	if (key === shownVersion) return;
+	shownVersion = key;
+	$('version').hidden = !v;
+	$('update').hidden = !v?.update;
+	if (!v) return;
+	$('version').textContent = `${updated ? 'Updated. ' : ''}Version of ${day(v.built)} (${v.commit})${v.update ? '' : CHECK[v.status]}`;
+	if (!v.update) return;
+	$('update-built').textContent = `Built ${day(v.update.built)}.`;
+	$('update-changes').replaceChildren(...v.update.changes.map((t) => {
+		const li = document.createElement('li');
+		li.textContent = t;
+		return li;
+	}));
+	$('update-changes').hidden = !v.update.changes.length;
+	$('update-link').hidden = !v.update.url;
+	if (v.update.url) $('update-link').href = v.update.url;
+}
+
+const updating = () => latest?.version?.update?.installer?.job;
+let startingUpdate = false;
+const updateNow = { buttons: [$('update-now')] };
+/** The update button, for those who set up the updater. `on`: how many agents have access. */
+function showInstaller(update, on) {
+	const it = update?.installer;
+	const job = it?.job;
+	const can = it?.problem === '' && !job;
+	$('update-how').hidden = can || !!job;
+	$('update-problem').hidden = !!job || !(it?.failed || it?.problem);
+	$('update-problem').textContent = it?.failed ? `The update did not work: ${it.failed}` : it?.problem ? `No update button: ${it.problem}` : '';
+	$('update-warning').hidden = !can || !on;
+	$('update-warning').textContent = `${on === 1 ? 'An agent is' : `${on} agents are`} using the browser now and will be cut off.`;
+	$('update-now').hidden = !can;
+	$('update-now').className = on ? 'stop' : '';
+	$('update-now').textContent = startingUpdate ? 'Starting…' : on ? 'Update anyway' : 'Update now';
+	$('update-job').hidden = !job;
+	if (job) showStep(job.what || 'Asking TrueNAS', job.percent);
+}
+function showStep(text, percent) {
+	$('update-step').textContent = `Updating: ${text}…`;
+	if (percent) $('update-progress').value = percent;
+	else $('update-progress').removeAttribute('value');
+}
+$('update-now').addEventListener('click', async (e) => {
+	// What the button said when it was clicked is what the user agreed to.
+	const cut = e.target.className === 'stop' ? '1' : '0';
+	e.target.disabled = startingUpdate = true;
+	e.target.textContent = 'Starting…';
+	try {
+		await request('/update', { method: 'POST', body: new URLSearchParams({ cut }) });
+		fail('');
+	} catch (err) {
+		fail(`That did not work: ${err.message}`);
+	}
+	e.target.disabled = startingUpdate = false;
+	if (latest) show(latest);
+});
+
+/** The note on the page, and its buttons, for lock(). */
+const note = { key: '', buttons: { allow: $('note-allow'), discard: $('note-discard') } };
+/** What an agent wrote for a site waits here for the user's OK: one at a time, the oldest first, so that each is read. */
+function showNote(first, count) {
+	if (first) {
+		$('note-title').textContent = count === 1 ? 'A site note waits for your OK' : `${count} site notes wait for your OK`;
+		$('note-from').textContent = `${count === 1 ? 'It' : 'The first'} is for ${first.domain}. The agent “${first.by}” wrote it on ${day(first.at)}.`;
+	}
+	const key = first?.key ?? '';
+	if (key === note.key) return;
+	note.key = key;
+	$('note').hidden = $('strip-note').hidden = !first;
+	$('note-text').textContent = first?.text ?? '';
+	// Its buttons are for another note now, and all that is under it moved.
+	for (const c of [note, ...cards.values()]) lock(c);
+	if (!startingUpdate) lock(updateNow);
+}
+for (const [action, button] of Object.entries(note.buttons)) {
+	button.addEventListener('click', async () => {
+		const both = Object.values(note.buttons);
+		for (const b of both) b.disabled = true;
+		await post('/note', { action, key: note.key });
+		if (!note.locked) for (const b of both) b.disabled = false;
+	});
+}
+
+function show(state) {
+	latest = state;
+	showVersion(state.version);
+	showInstaller(state.version?.update, state.agents.filter((a) => a.access).length);
+	const { agents, now } = state;
+	const idle = agents.filter(unused);
+	const used = agents.filter((a) => !unused(a));
+	const on = agents.filter((a) => a.access).length;
+	const asking = agents.filter((a) => (!a.access && a.asked) || a.need).length + state.notesWaiting;
+	$('status').textContent = on
+		? `${on} of ${used.length} agent${used.length === 1 ? '' : 's'} can use the browser`
+		: used.length ? `No agent can use the browser (${used.length} on the list)` : 'No agent needs the browser';
+	$('status').className = on ? 'on' : '';
+	$('stop-all').hidden = !on;
+	showNote(state.note, state.notesWaiting);
+	$('scheme').hidden = !state.schemeWaiting;
+	$('scheme').textContent = state.schemeWaiting ? `The browser turns ${state.schemeWaiting}, as this device, as soon as no agent has access.` : '';
+	document.title = `${asking ? `${asking} waiting · ` : ''}Cobrowser${on ? ' · in use' : ''}`;
+	for (const [id, c] of cards) if (!agents.some((a) => a.id === id)) { c.li.remove(); cards.delete(id); }
+	const first = !cards.size;
+	for (const a of agents) if (!cards.has(a.id)) cards.set(a.id, card(a.id));
+	const movedUsed = arrange($('agents'), used);
+	const movedIdle = arrange($('unused-agents'), idle);
+	// The folded ones are under the others, so they move along with those.
+	if (!first && (movedUsed || movedIdle)) for (const a of movedUsed ? agents : idle) lock(cards.get(a.id));
+	$('unused').hidden = !idle.length;
+	$('unused-count').textContent = `Connected (${idle.length})`;
+	for (const a of agents) {
+		const c = cards.get(a.id);
+		const has = {
+			// One that finished asks again when it needs the browser.
+			done: !!a.need,
+			cannot: !!a.need,
+			allow: !a.access && (!!a.asked || a.denied || a.ended !== 'agent'),
+			stop: a.access,
+			deny: !a.access && !!a.asked,
+			// Also the way back to its tab from the history.
+			show: a.tab && (!a.shown || !!frame),
+			// One that never asked is folded away already, and has nothing to clear up.
+			archive: !a.access && !a.asked && !unused(a)
+		};
+		// Another request is as another button: a click meant for the one before must not answer it.
+		const layout = Object.keys(has).filter((k) => has[k] && k !== 'show').join() + (a.need?.at ?? '');
+		if (c.layout !== undefined && c.layout !== layout) lock(c);
+		c.layout = layout;
+		for (const k in has) c.buttons[k].hidden = !has[k];
+		showEarlier(c, a.earlier);
+		c.view.hidden = !a.recording;
+		if (a.recording) c.view.href = `/history#${a.recording}`;
+		c.badge.hidden = !a.shown || !!frame;
+		c.li.className = `${kindOf(a)}${a.shown && !frame ? ' shown' : ''}`;
+		c.name.textContent = a.title || a.name;
+		c.agent.textContent = a.title ? a.name : '';
+		c.agent.hidden = !a.title;
+		c.state.textContent = stateOf(a);
+		c.need.hidden = !a.need;
+		c.needAt = a.need?.at ?? '';
+		if (a.need) {
+			// The agent's own words, so in quotes, and with the site its tab is really on.
+			c.needFrom.textContent = `It asks you to do something${a.site ? ` on ${a.site}` : ''} (${ago(now - a.need.at)}):`;
+			c.needText.textContent = a.need.what;
+		}
+		showFacts(c, a, now);
+	}
+	showStrip(used, on);
+	mark();
+}
+
+const first = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const mins = (ms) => Math.max(1, Math.ceil(ms / 60000));
+
+/** What is known of the agent, one fact a row, and a line on what happens next. */
+function showFacts(c, a, now) {
+	const rows = [];
+	const row = (label, text, when, cls = '', kind = '') => rows.push([label, text, when, cls, kind]);
+	if (a.access && a.site) row('Site', a.site);
+	if (a.asked) row('Wants to', first(a.asked.what), ago(now - a.asked.at));
+	if (a.last) row(a.last.running ? 'Doing' : 'Last', first(a.last.what), a.last.running ? '' : ago(now - a.last.at), '', a.last.kind);
+	// The agent's own claim, so in quotes and under what it really does or asks.
+	const why = a.asked ? a.asked.why : a.last?.why;
+	if (why) row('Its reason', `“${why}”`, '', 'why');
+	if (a.access && a.endsAt) row('Ends', `In ${mins(a.endsAt - now)} min if it does nothing`);
+	if (unused(a)) row('Connected', ago(now - a.since));
+	c.facts.replaceChildren(...rows.flatMap(([label, text, when, cls, kind]) => {
+		const dt = document.createElement('dt');
+		const dd = document.createElement('dd');
+		dt.textContent = label;
+		dd.textContent = text;
+		dd.className = cls;
+		const sign = icon(kind);
+		if (sign) dd.prepend(sign);
+		if (when) {
+			const w = document.createElement('span');
+			w.className = 'when';
+			w.textContent = when;
+			dd.append(w);
+		}
+		return [dt, dd];
+	}));
+	c.facts.hidden = !rows.length;
+	c.note.textContent = a.access ? ''
+		: a.asked ? (a.waiting ? 'It is waiting for your answer.' : 'After you allow it, tell it in its chat to go on.')
+		: a.denied ? 'You said no. It cannot use the browser.'
+		: a.ended ? ENDED[a.ended] : 'It has not asked for the browser.';
+	c.note.hidden = !c.note.textContent;
+}
+
+function fail(message) {
+	$('strip-error').hidden = !message;
+	$('strip-error').title = message;
+	$('strip-error').setAttribute('aria-label', message);
+	$('error').textContent = message;
+	$('error').hidden = !message;
+}
+
+// A poll sent before a click must not show the state from before it.
+let turn = 0;
+async function request(url, options) {
+	const mine = ++turn;
+	const res = await fetch(url, options);
+	if (res.status === 401) return location.reload();
+	if (!res.ok) throw new Error(await res.text());
+	const state = await res.json();
+	if (mine === turn) show(state);
+}
+
+async function post(url, fields) {
+	try {
+		await request(url, { method: 'POST', body: new URLSearchParams(fields) });
+		fail('');
+		return true;
+	} catch (err) {
+		fail(`That did not work: ${err.message}`);
+		return false;
+	}
+}
+
+const change = (action, id = '', at = '') => post('/access', { action, id, at });
+
+$('stop-all').addEventListener('click', () => change('stop-all'));
+$('strip-stop').addEventListener('click', async () => {
+	// When it fails the user has to see that, and the cards.
+	if (!(await change('stop-all'))) setNarrow(false, false);
+});
+
+// The browser follows this device's light or dark: said when the page opens,
+// when it comes to the front (another device may have said otherwise
+// meanwhile) and when the device switches. Chrome restarts for a change.
+const darkDevice = matchMedia('(prefers-color-scheme: dark)');
+let schemeSaid = '';
+async function sayScheme() {
+	if (document.visibilityState !== 'visible') return;
+	const scheme = darkDevice.matches ? 'dark' : 'light';
+	if (scheme === schemeSaid) return;
+	try {
+		await request('/appearance', { method: 'POST', body: new URLSearchParams({ scheme }) });
+		schemeSaid = scheme;
+	} catch {
+		// Said again at the next change or visit.
+	}
+}
+darkDevice.addEventListener('change', sayScheme);
+document.addEventListener('visibilitychange', () => {
+	schemeSaid = '';
+	void sayScheme();
+});
+void sayScheme();
+
+let lost = 0;
+async function poll() {
+	try {
+		await request('/state');
+		if (lost) fail('');
+		lost = 0;
+	} catch {
+		lost ||= Date.now();
+		// The update replaces the server: it is away for a moment, as it should be.
+		if (!updating()) fail('No connection to the server: what is shown here may be out of date.');
+		else if (Date.now() - lost < 5 * 60_000) showStep('the new version is starting, this page comes back by itself', 0);
+		else fail('The new version is not back after 5 minutes. Look at the app on TrueNAS: starting it there may be enough.');
+	}
+	setTimeout(poll, 2000);
+}
+poll();
+</script>
+</body></html>
