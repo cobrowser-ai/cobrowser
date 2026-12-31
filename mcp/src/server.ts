@@ -294,7 +294,8 @@ function sameOrigin(req: http.IncomingMessage): boolean {
 /** The logo (a browser window with a pointer in it), as the pages' tab icon and beside their heading. */
 const LOGO_SVG = readFileSync(new URL('./logo.svg', import.meta.url), 'utf8').trim();
 const LOGO_ICON = `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`;
-const LOGO_HEADING = `<h1 class="brand">${LOGO_SVG.replace('<svg ', '<svg aria-hidden="true" ')}Cobrowser</h1>`;
+/** CoBrowser in the logo and the titles, Cobrowser in sentences (docs/development.md). */
+const LOGO_HEADING = `<h1 class="brand">${LOGO_SVG.replace('<svg ', '<svg aria-hidden="true" ')}<span><span class="co">Co</span>Browser</span></h1>`;
 
 /** A small page, such as the login, around `body` (HTML, written here, never a visitor's input). */
 function smallPage(res: http.ServerResponse, status: number, body: string) {
@@ -305,13 +306,13 @@ function smallPage(res: http.ServerResponse, status: number, body: string) {
 	});
 	res.end(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cobrowser</title>
+<title>CoBrowser</title>
 <link rel="icon" type="image/svg+xml" href="${LOGO_ICON}">
 <style>
 body{font:16px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f4f2;color:#1d1d1b}
 .card{background:#fff;padding:2rem;border-radius:10px;box-shadow:0 1px 4px #0002;width:min(24rem,90vw)}
 .card form+form{margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid #ddd}
-h1{font-size:1.2rem;margin:0 0 .25rem}h1.brand{display:flex;align-items:center;gap:.5rem;margin-bottom:1rem}h1.brand svg{width:2rem;height:2rem}h2{font-size:1rem;margin:0 0 .25rem}p{margin:0 0 1rem;color:#555;font-size:.9rem}
+h1{font-size:1.2rem;margin:0 0 .25rem}h1.brand{display:flex;align-items:center;gap:.5rem;margin-bottom:1rem}h1.brand svg{width:2rem;height:2rem}.co{color:#2563eb}h2{font-size:1rem;margin:0 0 .25rem}p{margin:0 0 1rem;color:#555;font-size:.9rem}
 label{display:block;font-size:.85rem;margin-bottom:.3rem}
 input[type=password],input[type=text],select{width:100%;box-sizing:border-box;padding:.6rem;font:inherit;border:1px solid #bbb;border-radius:6px}
 button{margin-top:.25rem;width:100%;padding:.6rem;font:inherit;border:0;border-radius:6px;background:#1d1d1b;color:#fff;cursor:pointer}

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cobrowser</title>
+<title>CoBrowser</title>
 <link rel="icon" type="image/svg+xml" href="%%ICON%%">
 <style>
 *{box-sizing:border-box}
 body{font:15px/1.45 system-ui,sans-serif;margin:0;height:100dvh;display:grid;grid-template-columns:20rem 1fr;background:#f4f4f2;color:#1d1d1b}
 aside{padding:1rem;overflow-y:auto;display:flex;flex-direction:column;gap:.75rem}
-h1{font-size:1.1rem;margin:0;display:flex;align-items:center;gap:.5rem}h1 svg{width:1.75rem;height:1.75rem}
+h1{font-size:1.1rem;margin:0;display:flex;align-items:center;gap:.5rem}h1 svg{width:1.75rem;height:1.75rem}.co{color:#2563eb}
 #status{margin:0;font-weight:600}#status.on{color:#a34700}#scheme{margin:.4rem 0 0;font-size:.85rem;color:#555}
 #error{margin:0;color:#a40000}
 :is(#agents,#unused-agents){list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.75rem}
@@ -439,7 +439,7 @@ function show(state) {
 	showNote(state.note, state.notesWaiting);
 	$('scheme').hidden = !state.schemeWaiting;
 	$('scheme').textContent = state.schemeWaiting ? `The browser turns ${state.schemeWaiting}, as this device, as soon as no agent has access.` : '';
-	document.title = `${asking ? `${asking} waiting · ` : ''}Cobrowser${on ? ' · in use' : ''}`;
+	document.title = `${asking ? `${asking} waiting · ` : ''}CoBrowser${on ? ' · in use' : ''}`;
 	for (const [id, c] of cards) if (!agents.some((a) => a.id === id)) { c.li.remove(); cards.delete(id); }
 	const first = !cards.size;
 	for (const a of agents) if (!cards.has(a.id)) cards.set(a.id, card(a.id));

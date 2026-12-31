@@ -1,4 +1,4 @@
-# Cobrowser
+# CoBrowser
 
 **One browser for you and your AI agents. You allow, watch and take over.**
 

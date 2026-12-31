@@ -15,6 +15,13 @@ cd mcp && npm ci && npm run check            # the server's types
 Test in a real browser and a real container. `curl` passed here while the VNC
 login failed in every browser.
 
+## The name
+
+- **CoBrowser** where the name stands alone: the logo, page titles, the README's
+  heading. In the logo, "Co" is blue (`#2563eb`, on blue `#bcd2ff`).
+- **Cobrowser** in sentences, in what agents read, and in messages.
+- **cobrowser** in addresses, commands and settings.
+
 ## Chrome
 
 Chrome is not in the image: Google's terms do not let others pass it on.
