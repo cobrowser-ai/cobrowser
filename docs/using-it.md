@@ -4,7 +4,7 @@ All of this is on your page. Agents have no tool for any of it.
 
 ## Pasting
 
-Click a field in the browser, then **Paste** above the picture, or press
+Click a field in the browser, then **Paste** under the picture, or press
 Ctrl+V (Cmd+V on a Mac). Your device may ask first whether the page may see
 your clipboard; when it says no, a box opens to paste the text into. It is
 in noVNC's page (`nas/paste.js`), so under **Browser only** too.

@@ -1,6 +1,6 @@
 /**
  * Pasting from the user's own device into the browser, in noVNC's page: a
- * Paste button in a bar above the picture, and Ctrl+V (Cmd+V on a Mac). The
+ * Paste button in a bar under the picture, and Ctrl+V (Cmd+V on a Mac). The
  * Dockerfile loads this before noVNC's own script.
  *
  * A paste puts the text on the browser's clipboard and presses Ctrl+V there,
@@ -53,31 +53,35 @@ UI.clipboardReceive = (e) => {
 const style = document.createElement('style');
 style.textContent = `
 /* As on the user's page: mcp/src/colours.ts. */
-#paste{color-scheme:light dark;--page:#f4f4f2;--ink:#1d1d1b;--line:#ccc;--strong:#1d1d1b;--on-strong:#fff;--quiet:#e4e4e0;--bad:#a40000}
-@media (prefers-color-scheme:dark){#paste{--page:#15171c;--ink:#eceff6;--line:#434957;--strong:#eceff6;--on-strong:#15171c;--quiet:#363b47;--bad:#ff8f85}}
+#paste{color-scheme:light dark;--page:#f4f4f2;--ink:#1d1d1b;--soft:#444;--line:#ccc;--strong:#1d1d1b;--on-strong:#fff;--quiet:#e4e4e0;--bad:#a40000}
+@media (prefers-color-scheme:dark){#paste{--page:#15171c;--ink:#eceff6;--soft:#bcc1cc;--line:#434957;--strong:#eceff6;--on-strong:#15171c;--quiet:#363b47;--bad:#ff8f85}}
 body{display:flex;flex-direction:column}
 #noVNC_container{flex:1 1 0;height:auto;min-height:0}
-#paste{display:none;flex:none;font:14px/1.4 system-ui,sans-serif;background:var(--page);color:var(--ink);border-bottom:1px solid var(--line);padding:.35rem .6rem;touch-action:manipulation}
+#paste{display:none;flex:none;font:14px/1.4 system-ui,sans-serif;background:var(--page);color:var(--ink);border-top:1px solid var(--line);padding:.25rem .5rem max(.25rem,env(safe-area-inset-bottom));touch-action:manipulation}
 .noVNC_connected #paste{display:block}
 #paste .row{display:flex;align-items:center;gap:.6rem}
 #paste button{font:inherit;padding:.35rem .9rem;border:0;border-radius:6px;background:var(--strong);color:var(--on-strong);cursor:pointer;flex:none}
-#paste button.plain{background:var(--quiet);color:var(--ink)}
+#paste button.plain{background:var(--quiet);color:var(--ink)}#paste #paste-now{padding:.2rem .7rem}
+#paste-says{color:var(--soft)}
 #paste button:disabled{opacity:.5}
-#paste .problem{color:var(--bad)}
-#paste form{margin:.35rem 0 .1rem}#paste form[hidden]{display:none}
+#paste .problem{color:var(--bad);font-weight:600}
+/* The box has a Paste of its own; under it only what went wrong. */
+#paste.open :is(#paste-now,#paste-says:not(.problem)){display:none}
+#paste form{margin:.25rem 0}#paste form[hidden]{display:none}
 #paste textarea{display:block;box-sizing:border-box;width:100%;font:16px/1.4 system-ui,sans-serif;margin:.25rem 0 .4rem}
 `;
 const bar = document.createElement('div');
 bar.id = 'paste';
-bar.innerHTML = `<div class="row"><button type="button" id="paste-now">Paste</button><span id="paste-says" role="status"></span></div>
-<form id="paste-form" hidden><label for="paste-text">Your device did not hand over its clipboard. Paste the text here:</label>
+bar.innerHTML = `<form id="paste-form" hidden><label for="paste-text">Your device did not hand over its clipboard. Paste the text here:</label>
 <textarea id="paste-text" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-<div class="row"><button>Paste into the browser</button><button type="button" class="plain" id="paste-cancel">Cancel</button></div></form>`;
+<div class="row"><button>Paste into the browser</button><button type="button" class="plain" id="paste-cancel">Cancel</button></div></form>
+<div class="row"><button type="button" class="plain" id="paste-now">Paste</button><span id="paste-says" role="status"></span></div>`;
 document.head.append(style);
-document.body.prepend(bar);
+document.body.append(bar);
 const $ = (id) => document.getElementById(id);
 
-const HINT = `Click a field in the browser first${matchMedia('(any-pointer: fine)').matches ? `. ${mac ? '⌘V' : 'Ctrl+V'} works too` : ''}.`;
+/** Goes on from the button's own word. */
+const HINT = `into the field you ${matchMedia('(any-pointer: fine)').matches ? `clicked, or press ${mac ? '⌘V' : 'Ctrl+V'}` : 'tapped'}`;
 let hintTimer;
 function say(text, problem = false) {
 	clearTimeout(hintTimer);
@@ -152,11 +156,14 @@ async function paste(text) {
 
 async function pasteClipboard() {
 	let text;
+	// A page is refused the clipboard while the focus is outside it, such as in the list of agents around this one.
+	if (!document.hasFocus()) UI.rfb?.focus({ preventScroll: true });
 	try {
 		text = await navigator.clipboard.readText();
 	} catch {
 		// Refused, or a browser or an http: page without it.
 		$('paste-form').hidden = false;
+		bar.classList.add('open');
 		$('paste-text').focus();
 		return;
 	}
@@ -169,6 +176,7 @@ $('paste-now').addEventListener('click', () => void pasteClipboard());
 function closeForm() {
 	$('paste-text').value = '';
 	$('paste-form').hidden = true;
+	bar.classList.remove('open');
 	UI.rfb?.focus({ preventScroll: true });
 }
 $('paste-cancel').addEventListener('click', closeForm);
