@@ -9,7 +9,7 @@ your server                                          any device
 │ cobrowser container                  │            │ Claude Code, any │
 │ Chrome (Xvfb), CDP 127.0.0.1:9222    │            │ MCP client       │
 │   └─ egress proxy: public only       │            │   Bearer token   │
-│ VNC 127.0.0.1:5901 (your password)   │            └────────┬─────────┘
+│ VNC 127.0.0.1:5901                   │            └────────┬─────────┘
 │ mcp/ server.ts :8930 ◄──────────── reverse proxy (TLS) ◄───┘
 │   /  /mcp  /vnc/ (noVNC)             │      https://browser.example.com
 └──────────────────────────────────────┘
@@ -370,12 +370,14 @@ your server                                          any device
     inside the container would be close to root on the host.
 - CDP is full control of the browser, so it never leaves the container: it
   listens on loopback only, and agents get the MCP tools instead. So is VNC.
-  There is one VNC server, with your own password, on the container's
-  loopback only, IPv4 and IPv6: your page's viewer reaches it through the MCP
-  server, behind the page's login. It takes no commands from the programs on
-  the screen it shows, of which Chrome is one (`/root/.x11vncrc` in the
-  image). When the container starts, the start script stops it again if
-  anything but the MCP server listens to the outside.
+  There is one VNC server, on the container's loopback only, IPv4 and IPv6:
+  your page's viewer reaches it through the MCP server, behind the page's
+  login, and asks for no second password. The VNC server does have one, made
+  anew at each start, which keeps the container's other programs out; the MCP
+  server logs in with it for your viewer (`mcp/src/vnc-login.ts`). It takes no
+  commands from the programs on the screen it shows, of which Chrome is one
+  (`/root/.x11vncrc` in the image). When the container starts, the start script
+  stops it again if anything but the MCP server listens to the outside.
 - **Two locks, for two parties.** `MCP_TOKEN` lets an agent connect and ask;
   a wrong one gets 401 on `/mcp` and 404 on `/mcp/<token>` (when that is on).
   It lives in the app's settings and in the agents' settings. `PAGE_PASSWORD`
@@ -383,8 +385,8 @@ your server                                          any device
   where one can read it**, since it could then allow itself. The page does
   not take the token, and without a `PAGE_PASSWORD` of 16 characters or more
   it stays shut, so no agent can be allowed. The start script takes both out
-  of the environment before Chrome starts, and your VNC password with them,
-  so a page that broke out of Chrome could not read them. The host in
+  of the environment before Chrome starts, so a page that broke out of
+  Chrome could not read them. The host in
   `PUBLIC_URL` is on the block list, so an agent cannot reach the page through
   the browser either.
 - **No token in an address, by default.** `/mcp/<token>`, for clients that

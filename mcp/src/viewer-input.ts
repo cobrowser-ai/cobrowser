@@ -9,8 +9,8 @@
  * only these count: a key going down or up, the mouse with a button down or
  * just let go, a turn of the wheel, and text put on the clipboard.
  *
- * Read as the noVNC in the image sends it (1.6): its greeting, the VNC
- * password, then its messages. When something else comes, the place in the
+ * Read as the noVNC in the image sends it (1.6): its greeting, how
+ * it proves who it is (by nothing: vnc-login.ts), then its messages. When something else comes, the place in the
  * stream is lost for good, and from there on everything counts as the user's
  * input except a lone request for the screen: an agent then waits too often
  * (the mouse going over the picture is enough), never too little.

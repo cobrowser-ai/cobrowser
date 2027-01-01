@@ -37,7 +37,8 @@
  * it can do nothing until the user allows it on the page. PAGE_PASSWORD opens
  * the page and is the user's alone. An agent has MCP_TOKEN, so the page must
  * never accept it, nor sign its cookies with anything made from it: the agent
- * could then allow itself. VNC asks for the VNC password on top.
+ * could then allow itself. The browser on the page asks for nothing more: this
+ * server logs in to VNC for it (vnc-login.ts).
  */
 import http from 'node:http';
 import net from 'node:net';
@@ -96,6 +97,7 @@ import { loginLimit, senderOf } from './login-limit.ts';
 import { decideNote, siteNotesCount, waitingNotes } from './site-notes.ts';
 import { installUpdate, version } from './updates.ts';
 import { handleUpload } from './uploads.ts';
+import { VncLogin } from './vnc-login.ts';
 
 const PORT = Number(process.env.MCP_PORT ?? 8930);
 const HOST = process.env.MCP_HOST ?? '0.0.0.0';
@@ -103,6 +105,8 @@ const TOKEN = process.env.MCP_TOKEN ?? '';
 const PAGE_PASSWORD = process.env.PAGE_PASSWORD ?? '';
 const NOVNC_DIR = process.env.NOVNC_DIR ?? '/opt/novnc';
 const VNC_PORT = Number(process.env.VNC_OWN_PORT ?? 5901);
+/** The VNC server's, made by nas/start.sh at each start. Nobody types it. */
+const VNC_PASSWORD = process.env.VNC_PASSWORD ?? '';
 const MAX_SESSIONS = Number(process.env.MCP_MAX_SESSIONS ?? 8);
 const IDLE_MS = Number(process.env.MCP_IDLE_MINUTES ?? 30) * 60_000;
 const PATH_TOKEN = process.env.MCP_PATH_TOKEN === '1';
@@ -902,7 +906,16 @@ httpServer.on('upgrade', (req, socket, head) => {
 	wss.handleUpgrade(req, socket, head, (ws) => {
 		const vnc = net.connect(VNC_PORT, '127.0.0.1');
 		log('VNC viewer connected');
-		vnc.on('data', (d) => ws.send(d));
+		const login = new VncLogin({
+			password: VNC_PASSWORD,
+			toServer: (d) => vnc.write(d),
+			toViewer: (d) => ws.send(d),
+			failed: (why) => {
+				log(`VNC: ${why}`);
+				close();
+			}
+		});
+		vnc.on('data', (d) => login.fromServer(d));
 		// The user's keys and clicks are noted before they go on, so that an agent's click that is on its way
 		// stops, and none begins for a while (user-at-work.ts).
 		const input = new ViewerInput();
@@ -913,7 +926,7 @@ httpServer.on('upgrade', (req, socket, head) => {
 				followed = false;
 				log(`VNC viewer: what it sends can no longer be told apart (${input.lost}): from here all of it counts as the user's keys and clicks, so agents wait more often`);
 			}
-			vnc.write(d as Buffer);
+			login.fromViewer(d as Buffer);
 		});
 		// What breaks the WebSocket protocol comes as an error here, and that too must have a listener.
 		ws.on('error', (e) => {
@@ -925,7 +938,7 @@ httpServer.on('upgrade', (req, socket, head) => {
 			ws.close();
 		};
 		vnc.on('error', (e) => {
-			log(`VNC: ${e.message} (is VNC_PASSWORD_OWN set?)`);
+			log(`VNC: ${e.message}`);
 			close();
 		});
 		vnc.on('close', close);

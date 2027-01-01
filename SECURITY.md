@@ -16,7 +16,7 @@ newest version gets fixes.
 | An agent you did not allow | Every tool is refused until you allow it, for that agent only |
 | An agent that does not need your accounts | Allowed without them, it works in a browser session of its own, where no site is signed in |
 | An agent that reaches for your passwords | You sign in yourself. While a password or code field holds something the agent did not type, its tools do nothing on that page |
-| Someone who finds your page | A password, limits on guessing, and a second password for the browser |
+| Someone who finds your page | A password, and limits on guessing |
 | A page or agent that goes for your home network | An egress proxy connects to public addresses only. A rule in the container's own network holds Chrome to it |
 | An agent that resets your other accounts | Email, banks, government sites and password managers are blocked |
 | A page that breaks into Chrome | Chrome's sandbox, a user of its own, and a filter of system calls |

@@ -14,9 +14,9 @@ Chrome needs.
 Then Apps > Discover Apps > Custom App > Install via YAML, and paste
 `nas/docker-compose.yml` with its values filled in:
 
-- `MCP_TOKEN`, `PAGE_PASSWORD` and `VNC_PASSWORD_OWN`: three different secrets
-  that you make up. [The three secrets](../README.md#the-three-secrets) has what
-  each is for and the command that makes it. Those commands give letters and
+- `MCP_TOKEN` and `PAGE_PASSWORD`: two different secrets that you make up.
+  [The two secrets](../README.md#the-two-secrets) has what each is for and the
+  command that makes it. Those commands give letters and
   digits only. If you choose a password with special characters, put it in
   single quotes, with `$$` for each `$` and `''` for each `'`: Compose reads a
   `$` as the start of a variable, even between quotes, so part of the password
@@ -86,7 +86,7 @@ someone called Sam:
 | In the YAML | For Sam |
 |---|---|
 | `container_name` | `cobrowser-sam` |
-| `MCP_TOKEN`, `PAGE_PASSWORD`, `VNC_PASSWORD_OWN` | three new ones |
+| `MCP_TOKEN`, `PAGE_PASSWORD` | two new ones |
 | `PUBLIC_URL` | an address of Sam's own, with its own proxy host |
 | `ports` | `"30931:8930"`: another port before the colon |
 | `volumes` | `/mnt/POOL/cobrowser-sam:/data`: a dataset of Sam's own |

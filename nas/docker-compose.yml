@@ -6,9 +6,9 @@
 # http://<server's address>:30930 (docs/truenas.md). Anywhere else, the same, then
 # `docker compose up -d`.
 #
-# You make up three secrets, each a different one: run the command above each
-# and paste what it prints. MCP_TOKEN goes to your agents; the two passwords are
-# for you alone, so keep them in your password manager.
+# You make up two secrets, each a different one: run the command above each
+# and paste what it prints. MCP_TOKEN goes to your agents; PAGE_PASSWORD is
+# for you alone, so keep it in your password manager.
 services:
   cobrowser:
     image: ghcr.io/cobrowser-ai/cobrowser:latest
@@ -35,9 +35,6 @@ services:
       # HISTORY_MAX_MB: "500"
       # The largest file an agent can send for a page's file field, in MB.
       # UPLOAD_MAX_MB: "25"
-      # 3. For you, to open the browser on that page: openssl rand -hex 4
-      # The page asks for it after you log in. Only its first 8 characters count.
-      VNC_PASSWORD_OWN: "PASTE_ANOTHER_PASSWORD"
       # The address Nginx Proxy Manager gives it, so the tools can tell an
       # agent where you take over a page.
       PUBLIC_URL: "https://browser.example.com"

@@ -123,14 +123,16 @@ if [ "$own_filter" = on ]; then
 fi
 
 # The MCP token, the page's password and the updater's token are for the MCP
-# server alone, and your VNC password is for the VNC server alone: out of the
-# environment before anything else starts, so Chrome and the proxy never
-# carry them. The launcher's own names for a VNC password go too: only this
-# script fills them in, as plain variables that nothing it starts inherits.
+# server alone: out of the environment before anything else starts, so Chrome
+# and the proxy never carry them. The launcher's own names for a VNC password
+# go too: only this script fills them in, as plain variables that nothing it
+# starts inherits.
 MCP_TOKEN_ONLY_FOR_MCP="${MCP_TOKEN:-}"
 PAGE_PASSWORD_ONLY_FOR_MCP="${PAGE_PASSWORD:-}"
 UPDATE_TOKEN_ONLY_FOR_MCP="${UPDATE_TOKEN:-}"
-VNC_PASSWORD_ONLY_FOR_VNC="${VNC_PASSWORD_OWN:-}"
+if [ -n "${VNC_PASSWORD_OWN:-}" ]; then
+  echo "[VNC] VNC_PASSWORD_OWN is no longer used: your page's login opens the browser too. You can take it out of the settings"
+fi
 unset MCP_TOKEN PAGE_PASSWORD UPDATE_TOKEN VNC_PASSWORD_OWN VNC_PASSWORD VNC_LAN_PASSWORD
 
 # This server's own name is blocked in the browser it drives: if the user ever
@@ -142,22 +144,16 @@ if [ -n "${PUBLIC_URL:-}" ]; then
 fi
 
 CDP_PORT=9222
-# One VNC server, the launcher's first, with your own password (VNC reads its
-# first 8 characters). The viewer on your page reaches it through the MCP
-# server, so it is for this container only. The launcher's second server is
-# for a network, so it is never asked for.
+# One VNC server, the launcher's first. The viewer on your page reaches it
+# through the MCP server, so it is for this container only. Its password keeps
+# the container's other programs out, Chrome among them. It is a new one at
+# each start, which only the MCP server gets, to log in for your viewer
+# (vnc-login.ts). VNC reads 8 characters, which is what 6 bytes make. The
+# launcher's second server is for a network, so it is never asked for.
 VNC_OWN_PORT=5901
 VNC_BIND_ADDR="localhost"
-if [ -n "$VNC_PASSWORD_ONLY_FOR_VNC" ]; then
-  VNC_PORT=$VNC_OWN_PORT
-  VNC_PASSWORD="$VNC_PASSWORD_ONLY_FOR_VNC"
-else
-  echo "[VNC] VNC_PASSWORD_OWN is not set: no VNC for you, so no way to take over a page"
-  # The launcher starts its server anyway, with "secret" for a password. So it
-  # gets one nobody knows, on a port the MCP server does not look at.
-  VNC_PORT=5900
-  VNC_PASSWORD="$(head -c 18 /dev/urandom | base64)"
-fi
+VNC_PORT=$VNC_OWN_PORT
+VNC_PASSWORD="$(head -c 6 /dev/urandom | base64)"
 # The profile. It keeps what the user signs in to over VNC, as a person's own browser would.
 SESSION_DIR="/data/sessions/chrome-user-data"
 # CDP listens inside the container only: agents get the MCP server's tools,
@@ -410,7 +406,7 @@ export COBROWSER_CDP="http://127.0.0.1:$CDP_PORT"
 export VNC_OWN_PORT
 export MCP_PATH_TOKEN="${MCP_PATH_TOKEN:-}"
 export PAGE_URL_HINT="${PUBLIC_URL:+${PUBLIC_URL%/}/}"
-BROWSER_LANGUAGES_DEFAULT="$CHROME_LANGUAGES" MCP_TOKEN="$MCP_TOKEN_ONLY_FOR_MCP" PAGE_PASSWORD="$PAGE_PASSWORD_ONLY_FOR_MCP" UPDATE_TOKEN="$UPDATE_TOKEN_ONLY_FOR_MCP" "${NO_NAMESPACES[@]}" runuser -u agent -- node /cobrowser/mcp/src/server.ts &
+BROWSER_LANGUAGES_DEFAULT="$CHROME_LANGUAGES" MCP_TOKEN="$MCP_TOKEN_ONLY_FOR_MCP" PAGE_PASSWORD="$PAGE_PASSWORD_ONLY_FOR_MCP" UPDATE_TOKEN="$UPDATE_TOKEN_ONLY_FOR_MCP" VNC_PASSWORD="$VNC_PASSWORD" "${NO_NAMESPACES[@]}" runuser -u agent -- node /cobrowser/mcp/src/server.ts &
 MCP_PID=$!
 
 echo "cobrowser: CDP on :$CDP_PORT (inside), MCP and noVNC on :8930, egress through the proxy"
