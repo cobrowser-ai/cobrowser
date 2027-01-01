@@ -60,6 +60,9 @@ your server                                          any device
     noVNC's scaling off there is no pointer.
   - The page shows what an agent does, without the text it types.
     (The history does keep it, see below.)
+    What it clicks or types in is called what the page calls it, such as *the
+    "Send" button*, once it is found; before that, by the agent's selector. The
+    history has the selector as well.
   - It also shows why, in the agent's own words: the tools that act (open,
     click, type, press) ask for a short `why`, and those that only look take
     one. It is in quotes and always next to what the agent really does or
@@ -489,6 +492,9 @@ visitor who never closes a banner and never follows a link. So:
   `browser_type` first check what is on top where they would click; under a
   sticky header the page is moved to bring the element up, under a popup
   the tool says so instead of clicking the popup.
+- **The page is scrolled with the wheel** to what the agent clicks, points at or
+  types in, with the mouse over the list or window that has to scroll. Up to
+  eight screens; further away, or inside a frame, it still jumps.
 - **Links are followed.** `browser_open` to another page of the same site
   clicks the link to it when the page has one, scrolling to it with the
   wheel when it is up to six screens away. Otherwise it goes there with the

@@ -31,6 +31,8 @@ import { cursorInSecret, Held, typingDone, typingStarts, unlessHeld, userSecretI
 import { agentActs, agentDid, agentMayAct, guardInput, PARKED_MS, runBegins, tabShown, UserAtWork, userAtWork, userDid, userWasLast } from './user-at-work.ts';
 import { locate, outerFrame, readFrames } from './frames.ts';
 import { changed, following, pressed } from './live.ts';
+import { named, nameOnPage } from './names.ts';
+import { nextTurn } from './scroll.ts';
 import { describeOverlay, findOverlay, refuseButton } from './overlays.ts';
 import { outline } from './outline.ts';
 import { type Details, type Entry, HISTORY_DAYS, MAX_DETAILS, Recording, type Status } from './history.ts';
@@ -126,6 +128,8 @@ export type Session = {
 	archived: boolean;
 	/** The action that runs now, in that recording. */
 	entry: Entry | null;
+	/** Tells the user what the action that runs now is really on, once that is found. */
+	naming: ((name: string) => void) | null;
 };
 
 /** `waits`: a call waits for the answer now. */
@@ -165,7 +169,8 @@ export function newSession(id: string): Session {
 		recorded: null,
 		earlier: [],
 		archived: false,
-		entry: null
+		entry: null,
+		naming: null
 	};
 }
 
@@ -814,11 +819,34 @@ function spotOn(from: number, size: number): number {
 	return whole > from && whole < from + size ? whole : at;
 }
 
+/** The user sees what the page calls the element, in place of what the agent's selector says. */
+async function tellName(s: Session, el: Found) {
+	const name = await nameOnPage(el);
+	if (name) s.naming?.(name);
+}
+
+/** Further than this many screens is no longer done with the wheel. */
+const MAX_SCREENS = 8;
+
+/** Brings `el`, in the page itself, in view with the wheel, as far as that goes. `centre`: away from the edges too. */
+async function wheelTo(s: Session, page: Page, el: ElementHandle, centre = false) {
+	// Again when the page grew meanwhile, or when a list in it is next.
+	for (let i = 0; i < 4; i++) {
+		const turn = await el.evaluate(nextTurn, { ...s.cursor, centre, share: rand(0.35, 0.6) }).catch(() => null);
+		if (!turn || Math.abs(turn.dy) > turn.height * MAX_SCREENS) return;
+		if (turn.to) await humanMove(s, page, turn.to.x, turn.to.y);
+		await wheel(page, turn.dy);
+	}
+}
+
 /** A random point in the middle part of `el`, the element `selector` found. */
-async function pointIn(page: Page, selector: string, el: Found) {
+async function pointIn(s: Session, page: Page, selector: string, el: Found, centre = false) {
+	const holder = await outerFrame(page, selector);
+	await wheelTo(s, page, holder ?? el, centre);
+	// What the wheel did not do, and what is in a frame: nothing happens when it is in view.
 	agentActs(); // the page is scrolled, which the mouse and keyboard have no part in
 	// Chrome does not draw a frame that is off the screen, so nothing in it can be scrolled to.
-	await (await outerFrame(page, selector))?.scrollIntoViewIfNeeded({ timeout: 10_000 });
+	await holder?.scrollIntoViewIfNeeded({ timeout: 10_000 });
 	await el.scrollIntoViewIfNeeded({ timeout: 10_000 });
 	const box = await el.boundingBox();
 	if (!box) throw new Error(`"${selector}" is on the page but not visible`);
@@ -885,12 +913,18 @@ async function aim(s: Session, page: Page, selector: string): Promise<{ x: numbe
 		const found = locate(page, selector).elementHandle({ timeout: Math.max(1, until - Date.now()) });
 		const el = await unlessHeld(page, found, (el) => el.dispose().catch(() => {}));
 		try {
-			let at = await pointIn(page, selector, el);
+			await tellName(s, el);
+			let at = await pointIn(s, page, selector, el);
 			let cover = await coverAt(page, selector, el, at.x, at.y);
 			if (cover) {
+				at = await pointIn(s, page, selector, el, true);
+				cover = await coverAt(page, selector, el, at.x, at.y);
+			}
+			if (cover) {
+				agentActs();
 				await el.evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {});
 				await page.waitForTimeout(rand(250, 450));
-				at = await pointIn(page, selector, el);
+				at = await pointIn(s, page, selector, el);
 				cover = await coverAt(page, selector, el, at.x, at.y);
 			}
 			if (cover) {
@@ -1271,7 +1305,7 @@ export function registerTools(server: McpServer, s: Session) {
 	 * for the history only, has everything the agent gave that `what` leaves out.
 	 * The agent's own `why` is only a claim: it is shown with `what`, never in its place.
 	 */
-	function gated<A>(kind: string, what: (args: A) => string, fn: (args: A) => Promise<Result>, details?: (args: A) => Details) {
+	function gated<A>(kind: string, what: (args: A, name?: string) => string, fn: (args: A) => Promise<Result>, details?: (args: A) => Details) {
 		return async (args: A): Promise<ReturnType<typeof text>> => {
 			const label = plain(what(args));
 			const given = details?.(args);
@@ -1306,6 +1340,11 @@ export function registerTools(server: McpServer, s: Session) {
 				// A look at the page without a reason of its own is still for the one before it.
 				const last = { kind, what: label, why: claim === undefined ? s.last?.why : why, at: Date.now(), running: true };
 				s.last = last;
+				s.naming = (name) => {
+					last.what = plain(what(args, plain(name)));
+					entry?.called(last.what);
+					changed();
+				};
 				changed();
 				let outcome: [Status, string?] = ['stopped'];
 				try {
@@ -1322,6 +1361,7 @@ export function registerTools(server: McpServer, s: Session) {
 				} finally {
 					entry?.finish(...outcome);
 					s.entry = null;
+					s.naming = null;
 					running = null;
 					last.running = false;
 					changed();
@@ -1352,7 +1392,7 @@ export function registerTools(server: McpServer, s: Session) {
 	 */
 	function tool<A>(
 		kind: string,
-		what: (args: A) => string,
+		what: (args: A, name?: string) => string,
 		fn: (args: A, page: Page) => Promise<Result>,
 		details?: (args: A) => Details,
 		{ leaves = false, looks = false }: { leaves?: boolean; looks?: boolean } = {}
@@ -1580,7 +1620,7 @@ export function registerTools(server: McpServer, s: Session) {
 		'browser_click',
 		'Click an element with a human mouse movement.',
 		{ target: z.string().describe(TARGET), why, accept_dialog },
-		tool('browser_click', (a) => `click ${a.target}${okToo(a)}`, async ({ target }: { target: string; accept_dialog: boolean }, page) => {
+		tool('browser_click', (a, name = named(a.target)) => `click ${name}${okToo(a)}`, async ({ target }: { target: string; accept_dialog: boolean }, page) => {
 			const { x, y, el } = await aim(s, page, target);
 			await el.dispose().catch(() => {});
 			await humanClick(s, page, x, y);
@@ -1616,7 +1656,7 @@ export function registerTools(server: McpServer, s: Session) {
 			why,
 			accept_dialog
 		},
-		tool('browser_type', (a) => `${a.text || !(a.clear || a.replace) ? 'type' : 'delete text'} in ${a.target}${a.submit ? ' and press Enter' : ''}${okToo(a)}`, async (a: { target: string; text: string; clear: boolean; replace?: string; submit: boolean; accept_dialog: boolean }, page) => {
+		tool('browser_type', (a, name = named(a.target)) => `${a.text || !(a.clear || a.replace) ? 'type' : 'delete text'} in ${name}${a.submit ? ' and press Enter' : ''}${okToo(a)}`, async (a: { target: string; text: string; clear: boolean; replace?: string; submit: boolean; accept_dialog: boolean }, page) => {
 			if (a.clear && a.replace) throw new Error('Use clear or replace, not both.');
 			const { x, y, el } = await aim(s, page, a.target);
 			try {
@@ -1686,7 +1726,7 @@ export function registerTools(server: McpServer, s: Session) {
 		},
 		tool(
 			'browser_upload',
-			(a) => `upload ${a.files.map((f) => plain(f.name, 40)).join(', ')} at ${a.target}`,
+			(a, name = named(a.target)) => `upload ${a.files.map((f) => plain(f.name, 40)).join(', ')} at ${name}`,
 			async ({ target, files }: { target: string; files: { name: string; text?: string; content_base64?: string; upload_id?: string; mime_type?: string }[] }, page) => {
 				const payloads = files.map((f) => {
 					const name = fileName(f.name);
@@ -1714,6 +1754,7 @@ export function registerTools(server: McpServer, s: Session) {
 				const el = await unlessHeld(page, found, (el) => el.dispose().catch(() => {}));
 				let input: ElementHandle<HTMLInputElement> | null;
 				try {
+					await tellName(s, el);
 					input = await fileInputOf(el);
 				} finally {
 					await el.dispose().catch(() => {});
@@ -1734,7 +1775,7 @@ export function registerTools(server: McpServer, s: Session) {
 					await aimed.el.dispose().catch(() => {});
 					const chooser = page.waitForEvent('filechooser', { timeout: 5_000 });
 					chooser.catch(() => {});
-					await humanClick(s, page, aimed.x, aimed.y, `click ${target} to ${what}`);
+					await humanClick(s, page, aimed.x, aimed.y, `click ${named(target)} to ${what}`);
 					const picked = await chooser.catch(() => null);
 					if (!picked) {
 						throw new Error(
@@ -1801,7 +1842,7 @@ export function registerTools(server: McpServer, s: Session) {
 		'browser_hover',
 		'Put the mouse over an element without clicking, for menus, buttons and hints that show only then. It stays there until the next action that moves it.',
 		{ target: z.string().describe(TARGET), why: whyIfNew },
-		tool('browser_hover', (a) => `point at ${a.target}`, async ({ target }: { target: string }, page) => {
+		tool('browser_hover', (a, name = named(a.target)) => `point at ${name}`, async ({ target }: { target: string }, page) => {
 			const { x, y, el } = await aim(s, page, target);
 			await el.dispose().catch(() => {});
 			await humanMove(s, page, x, y);

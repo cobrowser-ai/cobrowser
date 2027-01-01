@@ -204,6 +204,11 @@ export class Entry {
 		this.action = action;
 	}
 
+	/** What it turned out to be, once the element it is on was found. Written when it is over. */
+	called(what: string) {
+		this.action.what = what;
+	}
+
 	/** Just before a click at `point`, or before a key press, without one. */
 	async before(page: Page, what: string, point?: { x: number; y: number }) {
 		await this.take(async () => {
