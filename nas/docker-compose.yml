@@ -5,22 +5,27 @@
 # file and fill in the values below. Then point a Nginx Proxy Manager host at
 # http://<server's address>:30930 (docs/truenas.md). Anywhere else, the same, then
 # `docker compose up -d`.
+#
+# You make up three secrets, each a different one: run the command above each
+# and paste what it prints. MCP_TOKEN goes to your agents; the two passwords are
+# for you alone, so keep them in your password manager.
 services:
   cobrowser:
     image: ghcr.io/cobrowser-ai/cobrowser:latest
     container_name: cobrowser
     environment:
-      # Lets an agent connect; it can do nothing until you allow it on
-      # your page (PUBLIC_URL). Make it with `openssl rand -hex 32`, keep it here and in the
-      # agents' settings only.
+      # 1. For your agents: openssl rand -hex 32
+      # Lets an agent connect; it can do nothing until you allow it on your page
+      # (PUBLIC_URL). Keep it here and in the agents' settings only.
       MCP_TOKEN: "PASTE_THE_TOKEN_HERE"
-      # Opens that page. Yours alone: an agent that has it can allow itself. At
-      # least 16 characters, and not the token. Without it no agent can be
-      # allowed. Letters and digits only is easiest: Compose reads a $ as the
-      # start of a variable, even between quotes, and drops what follows. With
-      # special characters, use single quotes, $$ for each $ and '' for each '.
-      # The same goes for every value here.
-      PAGE_PASSWORD: "CHOOSE_ANOTHER"
+      # 2. For you, to log in to that page: openssl rand -hex 12
+      # Never give it to an agent, which could then allow itself. At least 16
+      # characters. Without it no agent can be allowed.
+      # Choosing your own? Letters and digits only is easiest: Compose reads a $
+      # as the start of a variable, even between quotes, and drops what follows.
+      # With special characters, use single quotes, $$ for each $ and '' for
+      # each '. The same goes for every value here.
+      PAGE_PASSWORD: "PASTE_PASSWORD"
       # An agent's access ends after this many minutes without an action.
       # ACCESS_IDLE_MINUTES: "15"
       # What agents did, with pictures, is kept this many days for you to read
@@ -30,8 +35,9 @@ services:
       # HISTORY_MAX_MB: "500"
       # The largest file an agent can send for a page's file field, in MB.
       # UPLOAD_MAX_MB: "25"
-      # For the browser on that page, noVNC (its first 8 characters count).
-      VNC_PASSWORD_OWN: "CHOOSE_A_PASSWORD"
+      # 3. For you, to open the browser on that page: openssl rand -hex 4
+      # The page asks for it after you log in. Only its first 8 characters count.
+      VNC_PASSWORD_OWN: "PASTE_ANOTHER_PASSWORD"
       # The address Nginx Proxy Manager gives it, so the tools can tell an
       # agent where you take over a page.
       PUBLIC_URL: "https://browser.example.com"
@@ -65,7 +71,13 @@ services:
       # MCP and noVNC, for the reverse proxy. Agents need the token, your page its password.
       - "30930:8930"
     volumes:
-      - cobrowser-data:/data
+      # Your sign-ins, history and notes, in a folder of your own. Change the part
+      # before the colon; on TrueNAS, to a dataset you made for it. TrueNAS deletes
+      # a Docker volume together with its app, but leaves this folder alone.
+      # A second copy of this app needs another folder, or the two share it.
+      # Coming from a volume (cobrowser-data:/data)? Copy it first, or you start
+      # empty: "Moving from a volume" in docs/truenas.md.
+      - /mnt/POOL/cobrowser:/data
     # For one rule in the container's own network, set as it starts: Chrome's
     # own user reaches the proxy and nothing else, also when a page has taken
     # Chrome over. The start script gives the capability up again as soon as
@@ -123,7 +135,3 @@ services:
   #     disable: true
   #   restart: unless-stopped
   #   pull_policy: always
-
-# Your sign-ins, history and notes. Another name is another, empty volume.
-volumes:
-  cobrowser-data:

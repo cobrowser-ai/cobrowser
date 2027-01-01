@@ -5,18 +5,25 @@ Proxy Manager.
 
 ## Installing
 
-TrueNAS: Apps > Discover Apps > Custom App > Install via YAML, and paste
+First a dataset for your sign-ins, history and notes: Datasets > Add Dataset,
+for example `cobrowser`, with the **Generic** preset. Do not share it over SMB or
+NFS: whoever reads it has your sign-ins. That goes for its snapshots too. Leave its
+permissions as they are once the app has run: the files in it have owners that
+Chrome needs.
+
+Then Apps > Discover Apps > Custom App > Install via YAML, and paste
 `nas/docker-compose.yml` with its values filled in:
 
-- `MCP_TOKEN`: `openssl rand -hex 32`;
-- `PAGE_PASSWORD`: opens your page, 16 characters or more, made by your
-  password manager, not the token.
-  Letters and digits only is easiest: Compose reads a `$` in the YAML as the
-  start of a variable, even between quotes, so part of the password vanishes.
-  Otherwise use single quotes, with `$$` for each `$` and `''` for each `'`;
-- `VNC_PASSWORD_OWN`: for the browser on that page (VNC reads 8 characters);
+- `MCP_TOKEN`, `PAGE_PASSWORD` and `VNC_PASSWORD_OWN`: three different secrets
+  that you make up. [The three secrets](../README.md#the-three-secrets) has what
+  each is for and the command that makes it. Those commands give letters and
+  digits only. If you choose a password with special characters, put it in
+  single quotes, with `$$` for each `$` and `''` for each `'`: Compose reads a
+  `$` as the start of a variable, even between quotes, so part of the password
+  vanishes;
 - `PUBLIC_URL`: the address below, so a tool can tell the agent where you
-  take over.
+  take over;
+- under `volumes`, `/mnt/POOL/cobrowser`: the path of that dataset.
 
 The first start downloads Chrome from Google, about 150 MB, so give it a few
 minutes. It is kept on `/data` for the next start.
@@ -69,6 +76,37 @@ itself, unless you set up the button below. `build.sh` stamps each image with it
 commits, in the labels, and the server reads those of `latest` from GitHub's registry
 (`mcp/src/updates.ts`): only while the page is open, once an hour at most, and
 never with `UPDATE_CHECK=0`.
+
+## Moving from a volume
+
+Earlier versions of the YAML kept everything in a Docker volume,
+`cobrowser-data`. TrueNAS deletes that together with the app. To move to a
+dataset, without losing your sign-ins:
+
+1. Make the dataset, as under [Installing](#installing).
+2. Stop the app. Do not delete it.
+3. In the TrueNAS shell, look up the volume's full name with
+   `sudo docker volume ls | grep cobrowser`. It is `ix-`, the app's name, then
+   `_cobrowser-data`: for an app called `cobrowser`, the name below. Put yours in
+   its place, and copy it:
+
+   ```bash
+   sudo docker run --rm --entrypoint sh \
+     -v ix-cobrowser_cobrowser-data:/from:ro \
+     -v /mnt/POOL/cobrowser:/to \
+     ghcr.io/cobrowser-ai/cobrowser:latest \
+     -c 'cp -a /from/. /to/ && ls /to'
+   ```
+
+   It lists `sessions` and `history`, among others. Nothing listed means that
+   the volume's name was wrong.
+4. In the app's YAML, put `/mnt/POOL/cobrowser:/data` in place of
+   `cobrowser-data:/data`, and remove the `volumes:` block at the end. Save, and
+   start the app.
+
+The old volume stays, with a copy of your sign-ins. When the app works from the
+dataset, remove it, by the same name as in step 3:
+`sudo docker volume rm ix-cobrowser_cobrowser-data`.
 
 ## The update button
 

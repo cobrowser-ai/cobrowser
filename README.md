@@ -34,7 +34,24 @@ refuse a data centre, or that they are signed in to.
   150 MB. By using it you agree to
   [Google's terms](https://www.google.com/chrome/terms/).
 
+## The three secrets
+
+You make these up yourself, before the first start. They are not accounts or
+passwords you already have. Let a command make them, and make each one different:
+
+| Setting | What it is for | Who gets it | Make it with |
+|---|---|---|---|
+| `MCP_TOKEN` | Lets an agent connect and ask for access | Your agents' settings. You never type it | `openssl rand -hex 32` |
+| `PAGE_PASSWORD` | Logs you in to your page, where you allow agents | Only you. An agent that has it can allow itself | `openssl rand -hex 12` |
+| `VNC_PASSWORD_OWN` | Opens the browser on that page, after you log in | Only you | `openssl rand -hex 4` |
+
+Keep the two passwords in your password manager. `MCP_TOKEN` needs at least 32
+characters and `PAGE_PASSWORD` at least 16. Of `VNC_PASSWORD_OWN` only the first
+8 count, so a longer one is no safer.
+
 ## Try it on your own computer
+
+This makes the three secrets for you and shows the two passwords to save:
 
 ```bash
 git clone https://github.com/cobrowser-ai/cobrowser && cd cobrowser
