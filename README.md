@@ -9,9 +9,9 @@ on a web page of your own.
 
 - **An agent can do nothing until you allow it.** It says what it wants to do,
   and you allow it or not. Stop it at any moment.
-- **Without your accounts, unless you say otherwise.** An agent gets an empty
-  browser session of its own, or yours with the sites you are signed in to. You
-  choose, for each task.
+- **In a private window, or with your profile.** A private window is empty and
+  wiped afterwards. Your profile has the sites you are signed in to. You choose,
+  for each task.
 - **You see what it does**, live, with the reason it gives. Afterwards there is
   a history with pictures.
 - **You sign in, never the agent.** It asks you to log in, enter a code or
@@ -106,7 +106,7 @@ A client that cannot send a header, such as claude.ai's connectors, needs
 
 ## What to know before you trust it
 
-- **You allow an agent, not each step.** If you allow it with your accounts, it
+- **You allow an agent, not each step.** If you run it with your profile, it
   reaches every site you are signed in to, bar the blocked ones, until it is
   finished or you stop it. A web page can
   carry text that talks an agent into something. Sign in only where you can live

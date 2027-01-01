@@ -1213,7 +1213,7 @@ export const plain = (t: string, max = 100) => {
 
 /** What an agent is told once it is allowed without the user's accounts. */
 const NO_ACCOUNTS =
-	"You are in an empty browser session of your own, without the user's accounts: no site is signed in, and it is wiped when you are done. The user chose that, so do the task without an account where you can. When it needs one, there are two ways. The user can sign in here, for this task only: open the login page and call ask_user. Or, for a site they are signed in to already: call access_done, then wait_for_access with `accounts`, which asks them to let you use their accounts.";
+	"You are in a private window: an empty browser session of your own, without the user's accounts: no site is signed in, and it is wiped when you are done. The user chose that, so do the task without an account where you can. When it needs one, there are two ways. The user can sign in here, for this task only: open the login page and call ask_user. Or, for a site they are signed in to already: call access_done, then wait_for_access with `accounts`, which asks them to let you run with their profile.";
 const WITH_ACCOUNTS =
 	"You are in the user's own browser profile, with the sites they are signed in to. Post, send, buy or change nothing there unless they asked for it.";
 /** Once per access, with the first answer it gets. */

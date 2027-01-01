@@ -546,7 +546,7 @@ async function changeAccess(req: http.IncomingMessage, res: http.ServerResponse)
 		if (action === 'allow' || action === 'allow-accounts') {
 			const accounts = action === 'allow-accounts';
 			// Chosen meanwhile, on another device: this click must not seem to have changed it.
-			if (hasAccess(session) && session.accounts !== accounts) return send(res, 409, `That agent has access already, ${accounts ? 'without' : 'with'} your accounts: stop it first`);
+			if (hasAccess(session) && session.accounts !== accounts) return send(res, 409, `That agent has access already, ${accounts ? 'in a private window' : 'with your profile'}: stop it first`);
 			allowAccess(session, nameOf(server), accounts);
 			// Its tab is still there from before: show it. A tab closed meanwhile shows at its first action.
 			await showAllowed(session).catch((err) => log(`session ${id}: showing its tab: ${err instanceof Error ? err.message : err}`));

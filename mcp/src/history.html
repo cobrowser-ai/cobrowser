@@ -281,7 +281,7 @@ function showRecording(r) {
 		...timing(r),
 		['Actions', actionsOf(r.actions.length, failed)],
 		['You allowed', r.asked && capital(r.asked)],
-		['Your accounts', r.accounts === undefined ? '' : r.accounts ? 'Yes, all you were signed in to' : 'No'],
+		['Ran in', r.accounts === undefined ? '' : r.accounts ? 'Your profile, with all you were signed in to' : 'A private window'],
 		['Session', r.session]
 	]);
 	$('delete').hidden = r.running;

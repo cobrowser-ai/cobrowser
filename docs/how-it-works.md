@@ -47,11 +47,11 @@ your server                                          any device
     page loading) is not undone. While no agent is allowed the server does not
     drive Chrome at all: it only asks it for the list of tabs, for the page,
     to bring one to the front when you click **Show**, and to close the window
-    of an agent without your accounts (the next rule).
+    of an agent in a private window (the next rule).
   - Tabs and sign-ins stay. `access_done` closes the agent's tab unless it
     keeps it for you; when you stop an agent or its time runs out, the tab
     stays, for you to close.
-  - You allow it with or without your accounts, see the next rule.
+  - You run it in a private window or with your profile, see the next rule.
   - **You see its mouse.** Over the browser is the pointer of the agent whose tab
     is in front, with the title of its task, and a ring where it clicks. Under
     the picture is what it is doing now and why. Under **Browser only** too. It is
@@ -73,7 +73,7 @@ your server                                          any device
   - Allowing an agent puts its tab in front when it still has one, no
     other agent has access and you are not at work in the browser yourself.
     Otherwise the tab comes in front at the agent's first action.
-  - **Deny** clears a request and tells the agent no; its later calls no
+  - **Deny access** clears a request and tells the agent no; its later calls no
     longer show as asking.
   - **View what it did** opens the recording of an agent's access, the one
     going on now or the last one (see History below). It opens over the
@@ -107,18 +107,18 @@ your server                                          any device
     can allow one there before it asks.
   - **Archive** takes an agent that had access, or was denied it, off the
     list. It stays connected, and is back on the list when it asks for access,
-    also after a Deny. Its recordings stay in the history. Agents also leave the list when
+    also after **Deny access**. Its recordings stay in the history. Agents also leave the list when
     their session closes or has been idle for 30 minutes (`MCP_IDLE_MINUTES`).
   - **Show** brings an agent's tab to the front, and the agent whose tab is
     in front is marked. An agent's next action brings its own tab forward.
-- **Without your accounts, unless you say otherwise.** There are two buttons.
-  - **Allow without my accounts**: the agent gets a browser session of its own,
+- **In a private window, or with your profile.** There are two buttons.
+  - **Run in private window**: the agent gets a browser session of its own,
     in its own window. It starts empty, so no site is signed in, and two agents
     share nothing. It is wiped when the agent says it is finished, when it
     disconnects, when you archive it and when Chrome restarts. After
     **Stop access**, or when its time ran out, the window stays for you to see,
     and the same agent goes on in it if you allow it that way again.
-  - **Allow with my accounts**: it works in your own profile and reaches every
+  - **Run with my profile**: it works in your own profile and reaches every
     site you are signed in to, bar the blocked ones. There is no choice per site.
   - An agent can ask for your accounts, with what it needs them for
     (`accounts` in `wait_for_access`). Your page shows that in quotes, as its own
@@ -129,7 +129,7 @@ your server                                          any device
     the session cannot be made, the action fails; it never falls back to your
     profile. Its requests go through the same egress proxy.
   - Its window looks like yours and covers it. While there is one, a bar over the
-    browser says which of the two is in front, and **My own browser** brings
+    browser says which of the two is in front, and **My profile** brings
     yours there. What you sign in to in the agent's window is for that task only,
     and the agent can use it. A window whose agent is gone stays while it is in
     front, and is wiped when you leave it. **Browser only** has no such bar.

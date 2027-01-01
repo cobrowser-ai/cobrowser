@@ -14,7 +14,7 @@ newest version gets fixes.
 | Against | How |
 |---|---|
 | An agent you did not allow | Every tool is refused until you allow it, for that agent only |
-| An agent that does not need your accounts | Allowed without them, it works in a browser session of its own, where no site is signed in |
+| An agent that does not need your accounts | Run in a private window, it works in a browser session of its own, where no site is signed in |
 | An agent that reaches for your passwords | You sign in yourself. While a password or code field holds something the agent did not type, its tools do nothing on that page |
 | Someone who finds your page | A password, and limits on guessing |
 | A page or agent that goes for your home network | An egress proxy connects to public addresses only. A rule in the container's own network holds Chrome to it |
@@ -28,7 +28,7 @@ The network rule needs `cap_add: [NET_ADMIN]`, and the sandbox needs
 
 ## What is not
 
-- **What an agent you allowed with your accounts does on a site you are signed in to.** It is told to
+- **What an agent you run with your profile does on a site you are signed in to.** It is told to
   post, send, buy or change nothing unless you asked. That is an instruction, not
   a wall, and a web page can try to talk an agent out of it.
 - **Your sign-ins on the server.** They are in `/data`, not encrypted. Whoever can

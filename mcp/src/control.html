@@ -90,7 +90,7 @@ iframe{display:block;border:0;width:100%;height:100%;background:#282828}
 <p id="version" hidden></p>
 </aside>
 <div id="stage">
-<div id="window" role="status" hidden><p><span id="window-own">This is <b>your own browser</b>, with the sites you are signed in to.</span><span id="window-guest"></span></p><button id="window-back">My own browser</button></div>
+<div id="window" role="status" hidden><p><span id="window-own">This is <b>your profile</b>, with the sites you are signed in to.</span><span id="window-guest"></span></p><button id="window-back">My profile</button></div>
 <iframe id="browser" src="%%NOVNC%%" title="The browser" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 <section id="over" aria-label="History" hidden><div class="bar"><button id="back">&larr; Back to the browser</button></div></section>
 <button id="nye" hidden><canvas></canvas><span><b></b><i></i><small>Click to go to the browser</small></span></button>
@@ -251,10 +251,10 @@ function card(id) {
 	for (const [action, label, cls, where] of [
 		['done', 'Done, continue', '', row],
 		['cannot', "Can't do this", 'plain', row],
-		['allow', 'Allow without my accounts', '', row],
-		['allow-accounts', 'Allow with my accounts', 'plain', row],
+		['allow', 'Run in private window', '', row],
+		['allow-accounts', 'Run with my profile', 'plain', row],
 		['stop', 'Stop access', 'stop', row],
-		['deny', 'Deny', 'plain', row],
+		['deny', 'Deny access', 'plain', row],
 		['show', 'Show', 'plain', row2],
 		['archive', 'Archive', 'plain', row2]
 	]) {
@@ -515,8 +515,8 @@ function showFacts(c, a, now) {
 	// The agent's own claim, so in quotes and under what it really does or asks.
 	const why = a.asked ? a.asked.why : a.last?.why;
 	if (why) row('Its reason', `“${why}”`, '', 'why');
-	if (a.access) row('Accounts', a.accounts ? 'All you are signed in to' : 'None of yours');
-	else if (a.asked && a.wants) row('Wants your accounts', `“${a.wants}”`, '', 'why');
+	if (a.access) row('Runs in', a.accounts ? 'Your profile, with all you are signed in to' : 'A private window, wiped afterwards');
+	else if (a.asked && a.wants) row('Wants your profile', `“${a.wants}”`, '', 'why');
 	if (a.access && a.endsAt) row('Ends', `In ${mins(a.endsAt - now)} min if it does nothing`);
 	if (unused(a)) row('Connected', ago(now - a.since));
 	c.facts.replaceChildren(...rows.flatMap(([label, text, when, cls, kind]) => {
@@ -550,8 +550,8 @@ function showWindow(state) {
 	if (!state.guest) return;
 	$('window-guest').textContent = state.guest === 'unknown' ? 'Which window is in front cannot be told now. Do not sign in until this says so.'
 		: state.guest.agent
-		? 'Not your own browser. What you sign in to here is for this task only, and is wiped after it.'
-		: 'Not your own browser. Its agent is done, and it is wiped when you leave it.';
+		? 'An agent\'s private window. What you sign in to here is for this task only, and is wiped after it.'
+		: 'A private window. Its agent is done, and it is wiped when you leave it.';
 }
 $('window-back').addEventListener('click', async (e) => {
 	e.target.disabled = true;
