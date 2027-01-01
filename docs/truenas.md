@@ -77,6 +77,30 @@ commits, in the labels, and the server reads those of `latest` from GitHub's reg
 (`mcp/src/updates.ts`): only while the page is open, once an hour at most, and
 never with `UPDATE_CHECK=0`.
 
+## One for each person
+
+Cobrowser is one browser for one person, so each person gets an app of their own.
+Install it again under another name, with these values different in its YAML. For
+someone called Sam:
+
+| In the YAML | For Sam |
+|---|---|
+| `container_name` | `cobrowser-sam` |
+| `MCP_TOKEN`, `PAGE_PASSWORD`, `VNC_PASSWORD_OWN` | three new ones |
+| `PUBLIC_URL` | an address of Sam's own, with its own proxy host |
+| `ports` | `"30931:8930"`: another port before the colon |
+| `volumes` | `/mnt/POOL/cobrowser-sam:/data`: a dataset of Sam's own |
+
+Make the dataset before the first start, or Docker makes a plain folder there. Two
+apps on one dataset would share a Chrome profile and can damage it.
+
+With [the update button](#the-update-button), the updater in Sam's YAML also needs a
+`container_name` and an `UPDATE_TOKEN` of its own, and `TRUENAS_APP` set to the
+name of Sam's app.
+
+Each app can take up to 4 GB of memory. And whoever manages the NAS can read every
+dataset, sign-ins included: tell people that before they sign in to anything.
+
 ## Moving from a volume
 
 Earlier versions of the YAML kept everything in a Docker volume,
