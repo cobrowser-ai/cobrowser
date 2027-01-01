@@ -52,6 +52,12 @@ your server                                          any device
     keeps it for you; when you stop an agent or its time runs out, the tab
     stays, for you to close.
   - You allow it with or without your accounts, see the next rule.
+  - **You see its mouse.** Over the browser is the pointer of the agent whose tab
+    is in front, with the title of its task, and a ring where it clicks. Under
+    the picture is what it is doing now and why. Under **Browser only** too. It is
+    drawn on your page (`nas/agents-live.js`, told by `mcp/src/live.ts` over
+    `/live`), never in the website's own, where the site could see it. With
+    noVNC's scaling off there is no pointer.
   - The page shows what an agent does, without the text it types.
     (The history does keep it, see below.)
   - It also shows why, in the agent's own words: the tools that act (open,

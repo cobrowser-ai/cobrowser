@@ -74,6 +74,12 @@ RUN grep -q '<script type="module" crossorigin="anonymous" src="app/error-handle
  && sed -i 's|^\( *\)<script type="module" crossorigin="anonymous" src="app/error-handler.js"></script>|&\n\1<script type="module" src="paste.js"></script>|' /opt/novnc/vnc.html \
  && grep -q 'src="paste.js"' /opt/novnc/vnc.html
 
+# An agent's pointer over the picture, and what it does under it. After
+# paste.js, whose bar it uses.
+COPY --chmod=644 nas/agents-live.js /opt/novnc/agents-live.js
+RUN sed -i 's|^\( *\)<script type="module" src="paste.js"></script>|&\n\1<script type="module" src="agents-live.js"></script>|' /opt/novnc/vnc.html \
+ && grep -q 'src="agents-live.js"' /opt/novnc/vnc.html
+
 COPY --chmod=755 nas/start.sh /cobrowser/start.sh
 COPY --chmod=644 nas/egress-proxy.mjs nas/direct-check.mjs nas/syscall-filter.mjs nas/close-chrome.mjs /cobrowser/
 

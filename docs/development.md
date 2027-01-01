@@ -9,7 +9,7 @@ cd mcp && npm ci && npm run check            # the server's types
 - `base/`: what Chrome needs, the screen, VNC, the launcher and the Chrome policy
   ([why each key](../base/chrome-policies/README.md)).
 - `nas/`: the start script, the egress proxy, the filter of system calls, noVNC's
-  Paste button and the example YAML.
+  Paste button, the agents' pointer over the picture and the example YAML.
 - `mcp/`: the MCP server, your page and the updater.
 
 Test in a real browser and a real container. `curl` passed here while the VNC

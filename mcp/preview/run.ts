@@ -158,6 +158,7 @@ const front = http.createServer((req, res) => {
 		}
 	);
 	up.on('error', failed);
+	res.on('close', () => up.destroy()); // /live goes on until the page leaves
 	req.pipe(up);
 });
 

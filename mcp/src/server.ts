@@ -54,6 +54,7 @@ import { WebSocketServer } from 'ws';
 import { COLOURS } from './colours.ts';
 import { applyScheme, schemeWaiting, want } from './appearance.ts';
 import { addExtension, extensions, removeExtension } from './extensions.ts';
+import { addViewer, lookWith } from './live.ts';
 import { CHOICES, chooseLanguages, chosenLanguages, DEFAULT_LANGUAGES, languageNames } from './languages.ts';
 
 import {
@@ -500,6 +501,21 @@ async function state() {
 	};
 }
 
+/** For who watches the browser (live.ts): the agent at work, or else the one whose tab is in front. */
+lookWith(async () => {
+	const on = [...live.values()].filter((l) => hasAccess(l.session));
+	const called = ({ session, server }: Live) => session.title || nameOf(server);
+	const front = on.length ? (await openTabs())[0]?.id : undefined;
+	const shown = on.find((l) => front && l.session.targetId === front);
+	const at = on.find((l) => l.session.last?.running) ?? shown;
+	const { last, need } = at?.session ?? {};
+	return {
+		front: shown?.session.id ?? null,
+		agent: at && last ? { name: called(at), what: last.what, why: last.why, kind: last.kind, running: last.running, need: need && !need.answer ? need.what : null } : null,
+		names: Object.fromEntries(on.map((l) => [l.session.id, called(l)]))
+	};
+});
+
 const agentsAtWork = () => [...live.values()].some((l) => hasAccess(l.session));
 
 /** A button on the page: `allow` (without the user's accounts), `allow-accounts`, `deny`, `stop`, `show` or `archive` one agent, answer what it asked with `done` or `cannot`, `own` for the user's own window, or `stop-all`. */
@@ -627,7 +643,7 @@ async function readForm(req: http.IncomingMessage): Promise<URLSearchParams> {
 const NOVNC_START = '/vnc/vnc.html?path=websockify&autoconnect=1&resize=scale&reconnect=1';
 
 /** The page's own addresses. Any other is a 404, logged in or not: MCP clients look for /.well-known/... on this host, and a login page there would mislead them. */
-const PAGE_PATHS = new Set(['/', '/login', '/logout', '/state', '/cursor', '/access', '/note', '/appearance', '/update', '/browser', '/fresh-profile', '/extensions', '/languages', '/history']);
+const PAGE_PATHS = new Set(['/', '/login', '/logout', '/state', '/live', '/cursor', '/access', '/note', '/appearance', '/update', '/browser', '/fresh-profile', '/extensions', '/languages', '/history']);
 const isPagePath = (path: string) => PAGE_PATHS.has(path) || path.startsWith('/history/');
 /** Where the page was before it moved to /, for bookmarks and links in old chats. */
 const OLD_PATHS: Record<string, string> = { '/vnc': '/', '/vnc/': '/', '/vnc/history': '/history', '/vnc/browser': '/browser' };
@@ -751,6 +767,12 @@ async function handlePage(req: http.IncomingMessage, res: http.ServerResponse, p
 		return loggedIn ? scriptPage(res, CONTROL_PAGE) : loginPage(res, 200);
 	}
 	if (path === '/state') return loggedIn ? sendState(res) : send(res, 401, 'Not logged in', PAGE_HEADERS);
+	// What an agent does, as it happens: noVNC's page draws it over the browser (nas/agents-live.js).
+	if (path === '/live') {
+		if (!loggedIn) return send(res, 401, 'Not logged in', PAGE_HEADERS);
+		if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
+		return addViewer(res, PAGE_HEADERS);
+	}
 	// Whether an agent may have moved the cursor since the user's last click: noVNC's page asks before it pastes (nas/paste.js).
 	if (path === '/cursor') {
 		if (!loggedIn) return send(res, 401, 'Not logged in', PAGE_HEADERS);

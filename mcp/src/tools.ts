@@ -30,6 +30,7 @@ import { describeFocus, selectInField } from './fields.ts';
 import { cursorInSecret, Held, typingDone, typingStarts, unlessHeld, userSecretIn } from './hold.ts';
 import { agentActs, agentDid, agentMayAct, guardInput, PARKED_MS, runBegins, tabShown, UserAtWork, userAtWork, userDid, userWasLast } from './user-at-work.ts';
 import { locate, outerFrame, readFrames } from './frames.ts';
+import { changed, following, pressed } from './live.ts';
 import { describeOverlay, findOverlay, refuseButton } from './overlays.ts';
 import { outline } from './outline.ts';
 import { type Details, type Entry, HISTORY_DAYS, MAX_DETAILS, Recording, type Status } from './history.ts';
@@ -392,6 +393,7 @@ export async function endAccess(s: Session, why: Ended, close = false): Promise<
 		s.recording = null;
 		s.need = null;
 		for (const tell of [...s.waiting.values()]) tell();
+		changed();
 	}
 	if (running === s) await disconnect();
 	const closed = close && (await exclusive(() => closeTab(s)).catch((e) => (log(`closing ${s.id.slice(0, 8)}'s tab: ${e}`), false)));
@@ -747,6 +749,7 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
  * left out, so the whole takes as long as it should.
  */
 async function humanMove(s: Session, page: Page, x: number, y: number) {
+	const tell = await following(s.id, page);
 	const path = mousePath(s.cursor.x, s.cursor.y, x, y);
 	const start = performance.now();
 	for (const [i, p] of path.entries()) {
@@ -755,6 +758,7 @@ async function humanMove(s: Session, page: Page, x: number, y: number) {
 		if (next && next.at <= now) continue;
 		if (p.at > now) await page.waitForTimeout(p.at - now);
 		await page.mouse.move(p.x, p.y);
+		tell(p.x, p.y);
 		s.cursor = { x: p.x, y: p.y }; // a move can be cut short (user-at-work.ts): the next one starts from here
 	}
 	s.cursor = { x, y };
@@ -795,6 +799,7 @@ async function humanClick(s: Session, page: Page, x: number, y: number, what = '
 	await notOnCheck(page, x, y); // the page may have moved meanwhile
 	await page.waitForTimeout(rand(60, 180));
 	await page.mouse.down();
+	pressed(s.id);
 	await page.waitForTimeout(rand(50, 120));
 	await page.mouse.up();
 }
@@ -1301,6 +1306,7 @@ export function registerTools(server: McpServer, s: Session) {
 				// A look at the page without a reason of its own is still for the one before it.
 				const last = { kind, what: label, why: claim === undefined ? s.last?.why : why, at: Date.now(), running: true };
 				s.last = last;
+				changed();
 				let outcome: [Status, string?] = ['stopped'];
 				try {
 					const result = await fn(args);
@@ -1318,6 +1324,7 @@ export function registerTools(server: McpServer, s: Session) {
 					s.entry = null;
 					running = null;
 					last.running = false;
+					changed();
 					s.lastUsed = s.activeAt = Date.now();
 					// Stopped while it was still connecting: nothing to cut at that moment.
 					if (!allowed.size) await disconnect();

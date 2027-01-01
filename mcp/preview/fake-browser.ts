@@ -50,6 +50,8 @@ function connect() {
 		const locator = () => {
 			const self = {
 				first: () => self,
+				elementHandle: async () => self,
+				dispose: async () => {},
 				scrollIntoViewIfNeeded: () => wait(100),
 				boundingBox: async () => ({ x: 400, y: 300, width: 160, height: 40 }),
 				evaluate: async () => null,
@@ -83,7 +85,8 @@ function connect() {
 			emulateMedia: async () => {},
 			waitForLoadState: () => wait(200),
 			waitForEvent: () => wait(500).then(() => Promise.reject(new Error('Timeout'))),
-			evaluate: async () => 800,
+			// Where its page is on the screen (live.ts), or how high it is.
+			evaluate: async (fn: unknown) => (String(fn).includes('screenX') ? { left: 0, top: 0, scale: 1, width: 1280, height: 800 } : 800),
 			mainFrame: () => frame,
 			frames: () => [frame],
 			locator,
