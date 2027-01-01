@@ -24,6 +24,12 @@ in noVNC's page (`nas/paste.js`), so under **Browser only** too.
   clipboard. Nothing copied in the browser goes to your device by itself: it
   is in the clipboard panel of noVNC's control bar.
 
+## Scrolling with the middle button
+
+Click an empty part of a page with the middle mouse button, and move the mouse
+up or down: the page scrolls, faster the further you go, until you click again.
+On a link, the middle button opens it in a new tab.
+
 ## A fresh profile
 
 Starting the profile fresh, when a site has marked the browser (see

@@ -129,6 +129,13 @@ describe("Chrome's flags", () => {
     assert.match(flags[0], /[=,]WebUIOmniboxPopup(,|$)/);
   });
 
+  // The same goes for --enable-features.
+  it("let the middle button scroll", () => {
+    const flags = common.match(/^ *"?--enable-features=[^"\s]+/gm) ?? [];
+    assert.equal(flags.length, 1);
+    assert.match(flags[0], /[=,]MiddleClickAutoscroll(,|$)/);
+  });
+
   // Without WebGL a browser looks like a server: Amazon's sign-in blocked one.
   it("draw WebGL on the CPU rather than not at all", () => {
     assert.match(common, /^ {2}--use-angle=swiftshader$/m);

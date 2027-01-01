@@ -492,6 +492,9 @@ CHROME_ARGS=(
   # of its own. Over CDP it looks like a tab, says it is closed and stays, and
   # an import that closes the tabs it finds waited for it until it was stopped.
   "--disable-features=CalculateNativeWinOcclusion,WebUIOmniboxPopup"
+  # A click with the middle button starts scrolling with the mouse, as Chrome
+  # has on Windows. On Linux it is off without this.
+  --enable-features=MiddleClickAutoscroll
   # Window size
   --window-size="$VIEWPORT"
   "--window-position=0,0" # one flag, x,y
