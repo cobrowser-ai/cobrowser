@@ -156,6 +156,20 @@ describe("the VNC servers", () => {
       assert.match(start, / -novncconnect /);
     }
   });
+
+  // A pasted password stayed when the viewer was closed right after the paste.
+  it("keep no pasted text: only the bridge has it, for a limited time", () => {
+    const starts = common.match(/x11vnc -display(?:.*\\\n)+/g) ?? [];
+    assert.equal(starts.length, 2);
+    for (const start of starts) {
+      assert.match(start, / -nosetclipboard /);
+      assert.match(start, / -nosetprimary /);
+    }
+    assert.match(common, /^CLIPBOARD_SECONDS=\d+$/m);
+    assert.match(common, /timeout "\$CLIPBOARD_SECONDS" xclip -quiet -i -selection clipboard/);
+    // Only its own text, after its time: taken out at once, it took the next paste with it.
+    assert.match(common, /sleep "\$CLIPBOARD_SECONDS"\n\s+if \[ .* = "\$text" \]; then xprop -root -remove CUT_BUFFER0; fi/);
+  });
 });
 
 describe("background networking", () => {

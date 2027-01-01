@@ -13,7 +13,9 @@ in noVNC's page (`nas/paste.js`), so under **Browser only** too.
   your keys go, over the same login and connection.
 - The text is put on the browser's own clipboard and pasted from there, and
   three seconds later a space takes its place, so a password does not stay
-  there. Close the page within those seconds and it does stay.
+  there. If you close the page before that, the browser's clipboard is emptied
+  15 seconds after the paste. Text you put in noVNC's own clipboard panel lasts
+  those 15 seconds too.
 - When an agent did something in the browser after your last click or key
   there, or its tab was put in front with **Allow** or **Show**, nothing is pasted and the page asks you to click the field first: the
   cursor may be in a field you did not choose, where an agent can read it.

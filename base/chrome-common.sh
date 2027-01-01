@@ -367,6 +367,9 @@ echo "[Xvfb] Started on display :99"
 # still writes each text it receives to CUT_BUFFER0, and the bridge below
 # (2c) takes CLIPBOARD with it in a new process each time.
 #
+# -nosetprimary: x11vnc would also hand the text out as PRIMARY, what a middle
+# click pastes, for as long as it runs. That would outlast the bridge's limit.
+#
 # -rfbportv6 and -listenv6: -listen says where it listens on IPv4 only. Without
 # these x11vnc also takes port 5900 on every IPv6 address of the container,
 # whatever port and address it was given.
@@ -388,6 +391,7 @@ X11VNC_AVOID_WINDOWS=never x11vnc -display :99 \
   -shared \
   -noxdamage \
   -nosetclipboard \
+  -nosetprimary \
   2>/dev/null &
 # shellcheck disable=SC2034 # exported to the sourcing entrypoint (see the header)
 VNC_PID=$!
@@ -410,6 +414,7 @@ if [ -n "${VNC_LAN_PASSWORD:-}" ]; then
     -shared \
     -noxdamage \
     -nosetclipboard \
+    -nosetprimary \
     2>/dev/null &
   sleep 1
   echo "[VNC] Network view started on port ${VNC_LAN_PORT:-5901}"
@@ -421,10 +426,28 @@ fi
 # waits a moment between the text and Ctrl+V for this to happen. It restarts
 # if xprop goes away, and it is not one of the processes the entrypoint
 # watches: without it only pasting breaks.
+#
+# A pasted password must not stay. The viewer replaces it after a few seconds,
+# but not when it is closed before that, or when the user pressed Ctrl+C with
+# nothing selected. So after CLIPBOARD_SECONDS a text's xclip ends, which leaves
+# CLIPBOARD empty, and the text is taken out of CUT_BUFFER0. Something copied in
+# Chrome itself is not touched: that xclip has ended by then. Nor is a newer
+# paste: only the same text is taken out, and not before its time is over, since
+# the next paste can come at any moment.
+CLIPBOARD_SECONDS=15
 (
   while true; do
-    xprop -root -spy CUT_BUFFER0 2>/dev/null | while read -r _; do
-      xclip -o -selection buffer-cut 2>/dev/null | xclip -i -selection clipboard 2>/dev/null
+    xprop -root -spy CUT_BUFFER0 2>/dev/null | while read -r line; do
+      # Without a value: it was just taken out below.
+      [[ $line == *=* ]] || continue
+      # The x keeps line ends at the end of the text, which $( ) would drop.
+      text=$(xclip -o -selection buffer-cut 2>/dev/null; printf x)
+      {
+        # -quiet keeps xclip in the foreground, where timeout can end it.
+        printf %s "${text%x}" | timeout "$CLIPBOARD_SECONDS" xclip -quiet -i -selection clipboard &
+        sleep "$CLIPBOARD_SECONDS"
+        if [ "$(xclip -o -selection buffer-cut; printf x)" = "$text" ]; then xprop -root -remove CUT_BUFFER0; fi
+      } >/dev/null 2>&1 &
     done
     sleep 1
   done

@@ -6,7 +6,8 @@
  * A paste puts the text on the browser's clipboard and presses Ctrl+V there,
  * so the page gets a real paste, wherever its cursor is. The user's clipboard
  * is read only when they ask for a paste. The browser's clipboard is emptied
- * right after, so a password does not stay there.
+ * right after, so a password does not stay there. When this page is closed
+ * before that, the clipboard bridge does it (chrome-common.sh, 2c).
  *
  * Not when an agent was the last to click, or its tab was put in front since the
  * user's last click: the cursor may then be in a field the user did not choose, and a password in a plain field is one an agent
@@ -231,6 +232,7 @@ document.addEventListener('keydown', (e) => {
 	const letter = shortcut(e);
 	if (letter === 'c' || letter === 'x') {
 		copiedThere = true;
+		// Not over what was just copied. With nothing selected the pasted text is still there: the bridge ends that.
 		clearTimeout(emptyTimer);
 	}
 	if (letter === 'v' && !copiedThere) {
