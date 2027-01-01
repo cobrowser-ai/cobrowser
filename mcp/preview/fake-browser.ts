@@ -9,8 +9,9 @@ type Listener = (...args: unknown[]) => void;
 
 let tabs = 0;
 /** Tabs outlive a connection, as Chrome's do. The one in front is first. */
-type Tab = { id: string; url: string; scrolled: number };
-const open: Tab[] = [{ id: `tab-${++tabs}`, url: 'about:blank', scrolled: 0 }];
+type Tab = { id: string; url: string; scrolled: number; context: string };
+const OWN = 'own';
+const open: Tab[] = [{ id: `tab-${++tabs}`, url: 'about:blank', scrolled: 0, context: OWN }];
 
 /** A made-up page, with a button where every element is (see boundingBox). */
 function draw(tab: Tab, type: 'png' | 'jpeg'): Promise<Buffer> {
@@ -102,7 +103,7 @@ function connect() {
 		pages: () => open.map(pageOf),
 		newPage: async () => {
 			await wait(100);
-			const tab = { id: `tab-${++tabs}`, url: 'about:blank', scrolled: 0 };
+			const tab = { id: `tab-${++tabs}`, url: 'about:blank', scrolled: 0, context: OWN };
 			open.push(tab);
 			return pageOf(tab);
 		},
@@ -111,7 +112,7 @@ function connect() {
 			on: () => {},
 			detach: async () => {},
 			send: async () => ({
-				targetInfo: { targetId: page.id },
+				targetInfo: { targetId: page.id, browserContextId: open.find((t) => t.id === page.id)?.context },
 				frameTree: { frame: { url: page.url(), domainAndRegistry: new URL(page.url()).hostname.split('.').slice(-2).join('.') } }
 			})
 		})
@@ -132,10 +133,24 @@ function connect() {
 
 export const listTabs = async () => open.map(({ id, url }) => ({ id, url }));
 
+export const listTabsByWindow = listTabs;
+
 export async function activateTab(id: string) {
 	const at = open.findIndex((t) => t.id === id);
 	if (at < 0) throw new Error(`no tab ${id}`);
 	open.unshift(...open.splice(at, 1));
 }
+
+let contexts = 0;
+export const newContext = async () => `context-${++contexts}`;
+export async function closeContext(context: string) {
+	for (const t of open.filter((t) => t.context === context)) open.splice(open.indexOf(t), 1);
+}
+export async function openTab(context: string | null) {
+	const tab = { id: `tab-${++tabs}`, url: 'about:blank', scrolled: 0, context: context ?? OWN };
+	open.unshift(tab);
+	return tab.id;
+}
+export const tabContexts = async () => new Map(open.map((t) => [t.id, t.context]));
 
 export const chromium = { connectOverCDP: async () => connect() };

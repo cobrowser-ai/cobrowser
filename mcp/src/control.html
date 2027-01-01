@@ -20,14 +20,14 @@ h1{font-size:1.1rem;margin:0;display:flex;align-items:center;gap:.5rem}h1 svg{wi
 .top{display:flex;justify-content:space-between;gap:.5rem}.name{font-weight:600;overflow-wrap:anywhere}
 .id{font-family:ui-monospace,monospace;font-size:.8rem;color:var(--faint)}
 :is(#agents,#unused-agents) p{margin:.25rem 0 0;font-size:.9rem;color:var(--soft);overflow-wrap:anywhere}
-.facts{display:grid;grid-template-columns:auto 1fr;gap:.2rem .75rem;margin:.5rem 0 0;font-size:.9rem}
+.facts{display:grid;grid-template-columns:fit-content(6.5rem) 1fr;gap:.2rem .75rem;margin:.5rem 0 0;font-size:.9rem}
 .facts dt{color:var(--faint)}.facts dd{margin:0;overflow-wrap:anywhere}.facts .when{display:block;font-size:.8rem;color:var(--faint)}
 .facts .why{font-style:italic}
 button{margin-top:.6rem;width:100%;padding:.55rem;font:inherit;border:0;border-radius:6px;background:var(--strong);color:var(--on-strong);cursor:pointer}
 button.stop{background:var(--stop);color:#fff}button:disabled{opacity:.5;cursor:default}
 #agents .need{margin:.5rem 0 0;padding:.6rem;border-radius:6px;background:var(--need);color:var(--ink)}.need q{display:block;font-weight:600;margin-top:.15rem}
 .row{display:flex;gap:.5rem}button.plain,a.view{background:var(--quiet);color:var(--ink)}
-:is(#agents,#unused-agents) .row{flex-wrap:wrap}:is(#agents,#unused-agents) .row>*{flex:1 1 auto;width:auto}
+:is(#agents,#unused-agents) .row{flex-wrap:wrap;row-gap:0}:is(#agents,#unused-agents) .row>*{flex:1 1 auto;width:auto}
 a.view{margin-top:.6rem;padding:.55rem;border-radius:6px;text-align:center;text-decoration:none}
 #stop-all{margin:0}
 #unused summary{cursor:pointer;font-size:.9rem;color:var(--soft);padding:.25rem 0}#unused[open] summary{margin-bottom:.5rem}#unused .hint{margin:0 0 .75rem;font-size:.9rem;color:var(--soft)}
@@ -38,7 +38,10 @@ a.view{margin-top:.6rem;padding:.55rem;border-radius:6px;text-align:center;text-
 #version{margin:0;font-size:.8rem;color:var(--faint)}
 .links{margin-top:auto;font-size:.9rem;display:flex;flex-wrap:wrap;gap:.25rem 1rem}.links a{color:inherit}
 a.view[aria-current]{background:var(--strong);color:var(--on-strong)}
-#stage{position:relative;min-width:0;min-height:0}
+#stage{position:relative;min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr)}#browser{grid-row:2}
+#window{display:flex;align-items:center;gap:1rem;padding:.4rem 1rem;background:var(--card);border-left:4px solid var(--good);font-size:.9rem}#window.guest{background:var(--need);border-left-color:var(--blue)}
+#window p{margin:0;flex:1;display:grid}#window span{grid-area:1/1;align-self:center}#window button{margin:0;width:auto;flex:none;padding:.35rem .8rem}
+#window.guest #window-own,#window:not(.guest) :is(#window-guest,button){visibility:hidden}
 iframe{display:block;border:0;width:100%;height:100%;background:#282828}
 #over{position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr;background:var(--page);border-left:1px solid var(--line)}
 #over .bar{padding:.6rem 1rem;border-bottom:1px solid var(--line)}#over button{margin:0;width:auto;padding:.45rem .9rem}
@@ -87,6 +90,7 @@ iframe{display:block;border:0;width:100%;height:100%;background:#282828}
 <p id="version" hidden></p>
 </aside>
 <div id="stage">
+<div id="window" role="status" hidden><p><span id="window-own">This is <b>your own browser</b>, with the sites you are signed in to.</span><span id="window-guest"></span></p><button id="window-back">My own browser</button></div>
 <iframe id="browser" src="%%NOVNC%%" title="The browser" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 <section id="over" aria-label="History" hidden><div class="bar"><button id="back">&larr; Back to the browser</button></div></section>
 <button id="nye" hidden><canvas></canvas><span><b></b><i></i><small>Click to go to the browser</small></span></button>
@@ -247,7 +251,8 @@ function card(id) {
 	for (const [action, label, cls, where] of [
 		['done', 'Done, continue', '', row],
 		['cannot', "Can't do this", 'plain', row],
-		['allow', 'Allow access', '', row],
+		['allow', 'Allow without my accounts', '', row],
+		['allow-accounts', 'Allow with my accounts', 'plain', row],
 		['stop', 'Stop access', 'stop', row],
 		['deny', 'Deny', 'plain', row],
 		['show', 'Show', 'plain', row2],
@@ -442,6 +447,7 @@ function show(state) {
 	$('status').className = on ? 'on' : '';
 	$('stop-all').hidden = !on;
 	showNote(state.note, state.notesWaiting);
+	showWindow(state);
 	$('scheme').hidden = !state.schemeWaiting;
 	$('scheme').textContent = state.schemeWaiting ? `The browser turns ${state.schemeWaiting}, as this device, as soon as no agent has access.` : '';
 	document.title = `${asking ? `${asking} waiting · ` : ''}CoBrowser${on ? ' · in use' : ''}`;
@@ -461,6 +467,7 @@ function show(state) {
 			done: !!a.need,
 			cannot: !!a.need,
 			allow: !a.access && (!!a.asked || a.denied || a.ended !== 'agent'),
+			'allow-accounts': !a.access && (!!a.asked || a.denied || a.ended !== 'agent'),
 			stop: a.access,
 			deny: !a.access && !!a.asked,
 			// Also the way back to its tab from the history.
@@ -508,6 +515,8 @@ function showFacts(c, a, now) {
 	// The agent's own claim, so in quotes and under what it really does or asks.
 	const why = a.asked ? a.asked.why : a.last?.why;
 	if (why) row('Its reason', `“${why}”`, '', 'why');
+	if (a.access) row('Accounts', a.accounts ? 'All you are signed in to' : 'None of yours');
+	else if (a.asked && a.wants) row('Wants your accounts', `“${a.wants}”`, '', 'why');
 	if (a.access && a.endsAt) row('Ends', `In ${mins(a.endsAt - now)} min if it does nothing`);
 	if (unused(a)) row('Connected', ago(now - a.since));
 	c.facts.replaceChildren(...rows.flatMap(([label, text, when, cls, kind]) => {
@@ -533,6 +542,22 @@ function showFacts(c, a, now) {
 		: a.ended ? ENDED[a.ended] : 'It has not asked for the browser.';
 	c.note.hidden = !c.note.textContent;
 }
+
+/** Which window is in front: an agent's own one looks the same as the user's. Both lines keep their place, so the browser does not move under a click. */
+function showWindow(state) {
+	$('window').hidden = !state.guests;
+	$('window').classList.toggle('guest', !!state.guest);
+	if (!state.guest) return;
+	$('window-guest').textContent = state.guest === 'unknown' ? 'Which window is in front cannot be told now. Do not sign in until this says so.'
+		: state.guest.agent
+		? 'Not your own browser. What you sign in to here is for this task only, and is wiped after it.'
+		: 'Not your own browser. Its agent is done, and it is wiped when you leave it.';
+}
+$('window-back').addEventListener('click', async (e) => {
+	e.target.disabled = true;
+	await change('own');
+	e.target.disabled = false;
+});
 
 function fail(message) {
 	$('strip-error').hidden = !message;

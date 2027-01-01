@@ -41,7 +41,7 @@ export const KINDS = {
 	finishes: { name: 'claude-code', title: 'Find a second-hand desk lamp', site: 'https://www.marktplaats.nl/' },
 	returns: { name: 'claude-code', title: 'Compare prices of desk lamps', site: 'https://www.ikea.com/' },
 	quiet: { name: 'Claude Desktop', title: '', site: 'https://nl.wikipedia.org/' },
-	busy: { name: 'telecoder', title: 'Go through the open issues', site: 'https://github.com/' },
+	busy: { name: 'telecoder', title: 'Go through the open issues', site: 'https://github.com/', accounts: 'GitHub, for the issues in your private projects' },
 	notes: { name: 'claude-code', title: 'Keep a search trick for later', site: 'https://www.marktplaats.nl/' },
 	helped: { name: 'claude-code', title: 'Check the delivery of my order', site: 'https://www.ikea.com/' },
 	silent: { name: 'claude-code', title: '', site: '' },
@@ -62,7 +62,7 @@ export class FakeAgents {
 	}
 
 	async start(kind: Kind) {
-		const { name, title, site } = KINDS[kind];
+		const { name, title, site, accounts } = { accounts: undefined, ...KINDS[kind] };
 		const client = new Client({ name, version: '1.0' });
 		const transport = new StreamableHTTPClientTransport(this.mcp, {
 			requestInit: { headers: { authorization: `Bearer ${this.token}` } }
@@ -70,7 +70,7 @@ export class FakeAgents {
 		await client.connect(transport);
 		this.clients.add(client);
 		const id = (transport.sessionId ?? '').slice(0, 8);
-		if (site) void this.live(client, id, kind, title, site).catch(() => this.clients.delete(client));
+		if (site) void this.live(client, id, kind, title, site, accounts).catch(() => this.clients.delete(client));
 	}
 
 	/** Ends every session, as agents do that quit. */
@@ -85,7 +85,7 @@ export class FakeAgents {
 		);
 	}
 
-	private async live(client: Client, id: string, kind: Kind, title: string, site: string) {
+	private async live(client: Client, id: string, kind: Kind, title: string, site: string, accounts?: string) {
 		// A site that does not exist would be refused, so the odd one opens another than it asks for.
 		const real = kind === 'odd' ? 'https://example.com/' : site;
 		const call = async ([name, args]: Step) => !(await client.callTool({ name, arguments: args ?? {} }, undefined, { timeout: 60_000, resetTimeoutOnProgress: true, onprogress: () => {} })).isError;
@@ -93,7 +93,7 @@ export class FakeAgents {
 		await call(['browser_open', { url: site, why: WHY }]); // refused: this is how it asks
 		// The quiet one does not wait, so the page shows that case too.
 		if (kind !== 'quiet') {
-			await client.callTool({ name: 'wait_for_access', arguments: { title } }, undefined, {
+			await client.callTool({ name: 'wait_for_access', arguments: { title, accounts } }, undefined, {
 				timeout: 60_000,
 				resetTimeoutOnProgress: true,
 				onprogress: () => {}

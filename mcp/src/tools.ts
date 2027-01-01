@@ -11,6 +11,9 @@
  * no agent is allowed, this server does not drive Chrome at all, and
  * stopping an agent cuts that connection, so an action halfway stops too.
  *
+ * The user allows an agent with or without their accounts. Without, it works
+ * in a browser session of its own (guests, below), where no site knows them.
+ *
  * Page text is the web's, not the user's: tools hand it back as data.
  */
 import type { McpServer, RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -22,7 +25,7 @@ import { chromium, type Browser, type BrowserContext, type Dialog, type ElementH
 import { keyStrokes, mousePath, notchPx, wheelNotches } from './human-input.ts';
 import { assertPublic } from './public-only.ts';
 import { guardNavigations } from './guard.ts';
-import { activateTab, listTabs } from './tabs.ts';
+import { activateTab, closeContext, listTabs, listTabsByWindow, newContext, openTab, tabContexts } from './tabs.ts';
 import { describeFocus, selectInField } from './fields.ts';
 import { cursorInSecret, Held, typingDone, typingStarts, unlessHeld, userSecretIn } from './hold.ts';
 import { agentActs, agentDid, agentMayAct, guardInput, PARKED_MS, runBegins, tabShown, UserAtWork, userAtWork, userDid, userWasLast } from './user-at-work.ts';
@@ -84,6 +87,14 @@ export type Session = {
 	consentTried: Set<string>;
 	/** What it last tried without access, for the user to decide on. */
 	asked: { what: string; why?: string; at: number } | null;
+	/** The user allowed it with their accounts: it works in their own profile. Without, in `guest`. */
+	accounts: boolean;
+	/** Chrome's id for its own session, once it has one (guests). */
+	guest: string | null;
+	/** It was told which of the two it has. */
+	told: boolean;
+	/** What it says it needs the user's accounts for, when it asks for them. */
+	wants: string | null;
 	/** The user said no: it is told so, and its calls no longer show as asking. */
 	denied: boolean;
 	/** Its open calls that wait for the user, by request id, each to be told when the user decides or its client is gone. */
@@ -135,6 +146,10 @@ export function newSession(id: string): Session {
 		notesShown: new Set(),
 		consentTried: new Set(),
 		asked: null,
+		accounts: false,
+		guest: null,
+		told: false,
+		wants: null,
 		denied: false,
 		waiting: new Map(),
 		need: null,
@@ -157,6 +172,18 @@ let browser: Browser | null = null;
 let connecting: Promise<Browser> | null = null;
 /** Tabs a session has taken, by Chrome's id for them. */
 const claimed = new Set<string>();
+
+/**
+ * Chrome's ids for the sessions of agents that work without the user's
+ * accounts, and the agent each is for; null once that one is done with it.
+ * Such a session starts empty and is wiped when it closes. The user can tell
+ * its window from their own only by what their page says (server.ts).
+ *
+ * Patchright lists its tabs among those of the user's own profile, so nothing
+ * it says tells them apart: Chrome is asked, by `inPlace`, before an agent
+ * gets a tab.
+ */
+const guests = new Map<string, Session | null>();
 
 /** The sessions the user allows to act. Nothing outside this file adds to it but allowAccess. */
 const allowed = new Set<Session>();
@@ -187,11 +214,31 @@ function newTask(s: Session) {
 	s.last = null;
 }
 
-/** Only ever called for a click by the user on their page. `name` is the agent's, for the history. */
-export function allowAccess(s: Session, name: string) {
+/** Lets go of the session's tabs: they are the user's from here, and its own browser session closes (closeLeftGuests). */
+function leaveTabs(s: Session) {
+	for (const id of [s.targetId, ...s.under]) if (id) claimed.delete(id);
+	s.targetId = null;
+	s.page = null;
+	s.under = [];
+	s.opened = [];
+	if (s.guest && guests.has(s.guest)) guests.set(s.guest, null);
+	s.guest = null;
+}
+
+/**
+ * Only ever called for a click by the user on their page. `name` is the
+ * agent's, for the history. `accounts`: with the user's accounts, or in a
+ * session of its own without them.
+ */
+export function allowAccess(s: Session, name: string, accounts: boolean) {
 	if (!allowed.has(s)) {
 		newTask(s);
-		if (HISTORY_DAYS > 0) s.recording = new Recording(name, s.id.slice(0, 8), s.asked?.what, s.title);
+		// A tab from before is on the other side: with the user's accounts, or without.
+		if (s.accounts !== accounts) leaveTabs(s);
+		s.accounts = accounts;
+		s.told = false;
+		s.wants = null;
+		if (HISTORY_DAYS > 0) s.recording = new Recording(name, s.id.slice(0, 8), s.asked?.what, s.title, accounts);
 	}
 	allowed.add(s);
 	s.denied = false;
@@ -215,6 +262,7 @@ function ask(s: Session, what: string, why?: string) {
 		// A new request may be for another task: wait_for_access brings its title.
 		newTask(s);
 		s.title = null;
+		s.wants = null;
 		s.newAt = Date.now();
 	}
 	s.asked = { what, why, at: Date.now() };
@@ -243,6 +291,8 @@ export function answerNeed(s: Session, at: number, answer: Answer): boolean {
 export function archive(s: Session) {
 	s.archived = true;
 	s.denied = false;
+	// Nothing on the page leads to that window any more.
+	if (s.guest) leaveTabs(s);
 }
 
 /** Brings the session's tab to the front for the user, between actions, so none runs in a tab that just went to the back. */
@@ -254,6 +304,61 @@ export async function showTab(s: Session) {
 		// They come to do what it asked: no other agent puts its tab in front now (userHolds).
 		if (s.need && !s.need.answer) userDid();
 	});
+}
+
+/** Brings a tab of the user's own profile to the front, for the user: the window of an agent without their accounts covers theirs. */
+export async function showOwn() {
+	await exclusive(async () => {
+		const contexts = await tabContexts();
+		const own = (await openTabs()).find((t) => contexts.has(t.id) && !guests.has(contexts.get(t.id)!));
+		const id = own?.id ?? (await openTab(null));
+		tabShown();
+		await activateTab(id);
+		userDid(); // they come to do something there: no agent puts its tab in front at once
+	});
+}
+
+/** The open tabs, the one in front first. Each agent without the user's accounts has a window of its own. */
+export const openTabs = () => (guests.size ? listTabsByWindow() : listTabs());
+
+/** How many sessions without the user's accounts are open. */
+export const guestCount = () => guests.size;
+
+/** The tab in front, when it is in a session without the user's accounts: whose, if that agent still has it. Null when it is the user's own. Fails when that cannot be told. */
+export async function guestInFront(front: string | undefined): Promise<{ session: Session | null } | null> {
+	if (!guests.size) return null;
+	const context = front && (await tabContexts()).get(front);
+	if (!context) throw new Error('which window is in front cannot be told');
+	return guests.has(context) ? { session: guests.get(context) ?? null } : null;
+}
+
+/** Closes an agent's own session and all that is in it. Chrome would quit with its last tab, so the user's profile gets one when it has none. */
+async function closeGuest(context: string) {
+	const contexts = await tabContexts();
+	const open = [...contexts.values()];
+	if (open.includes(context) && open.every((c) => guests.has(c))) await openTab(null);
+	// Gone already when Chrome restarted.
+	await closeContext(context).catch((e) => log(`closing a session without accounts: ${e instanceof Error ? e.message : e}`));
+	guests.delete(context);
+}
+
+let leaving = false;
+/**
+ * Closes the sessions whose agent is done with them. Not while its window is
+ * the one in front: the user may be reading there. It goes once they leave it.
+ */
+export async function closeLeftGuests() {
+	if (leaving || ![...guests.values()].includes(null)) return;
+	leaving = true;
+	try {
+		const contexts = await tabContexts();
+		const front = await frontTab();
+		for (const [context, s] of guests) if (!s && !(front && contexts.get(front) === context)) await closeGuest(context);
+	} catch (e) {
+		log(`sessions without accounts: ${e instanceof Error ? e.message : e}`); // Chrome is restarting: the next time
+	} finally {
+		leaving = false;
+	}
 }
 
 /**
@@ -408,13 +513,42 @@ async function getContext(): Promise<BrowserContext> {
 	return ctx;
 }
 
-async function targetIdOf(page: Page): Promise<string> {
+async function targetOf(page: Page) {
 	const cdp = await page.context().newCDPSession(page);
 	try {
-		return (await cdp.send('Target.getTargetInfo')).targetInfo.targetId;
+		return (await cdp.send('Target.getTargetInfo')).targetInfo;
 	} finally {
 		await cdp.detach().catch(() => {});
 	}
+}
+const targetIdOf = async (page: Page) => (await targetOf(page)).targetId;
+
+/**
+ * Whether the tab is where the session may be: in its own browser session, or
+ * in the user's profile when they allowed it with their accounts. Chrome says
+ * which, and what it does not say counts as no.
+ */
+async function inPlace(s: Session, page: Page): Promise<boolean> {
+	const context = (await targetOf(page)).browserContextId;
+	if (!context) return false;
+	return s.accounts ? !guests.has(context) : context === s.guest;
+}
+
+/** A new tab in the session's own browser session, which is made when it has none or Chrome restarted. */
+async function guestTab(s: Session, ctx: BrowserContext): Promise<Page> {
+	let id = s.guest ? await openTab(s.guest).catch(() => null) : null;
+	if (!id) {
+		if (s.guest) guests.set(s.guest, null);
+		s.guest = await newContext();
+		guests.set(s.guest, s);
+		id = await openTab(s.guest);
+	}
+	for (let i = 0; i < 50; i++) {
+		const page = await findTab(ctx.pages(), (t) => t === id);
+		if (page) return page;
+		await new Promise((r) => setTimeout(r, 100));
+	}
+	throw new Error('Nothing was done: the browser did not open a tab. Try again.');
 }
 
 /** The first open tab that `test` accepts. A tab that closes meanwhile is passed over. */
@@ -427,7 +561,7 @@ async function findTab(pages: Page[], test: (targetId: string) => boolean): Prom
 }
 
 /** The tab in front, by Chrome's own name for it. Null when that cannot be told. */
-const frontTab = async () => (await listTabs().catch(() => null))?.[0]?.id ?? null;
+const frontTab = async () => (await openTabs().catch(() => null))?.[0]?.id ?? null;
 
 type Holds = 'active' | 'parked' | 'asked';
 
@@ -454,9 +588,10 @@ async function ownTab(s: Session, ctx: BrowserContext): Promise<Page | null> {
 }
 
 /**
- * The session's tab, made the one in front unless `toFront` says not to. The
- * first session takes the tab Chrome opened with, while it is still blank;
- * others get a new one.
+ * The session's tab, made the one in front unless `toFront` says not to. With
+ * the user's accounts, the first session takes the tab Chrome opened with,
+ * while it is still blank; others get a new one. Without, it is in the
+ * session's own window.
  */
 async function getPage(s: Session, toFront = true): Promise<Page> {
 	const ctx = await getContext();
@@ -468,11 +603,24 @@ async function getPage(s: Session, toFront = true): Promise<Page> {
 		throw new Error(`Nothing was done: the tab you were in is closed. You are back in the one before it:\n${await where(s, page)}`);
 	}
 	if (!page) {
-		const blank = ctx.pages().filter((p) => /^(about:blank|chrome:\/\/newtab)/.test(p.url()));
-		page = (await findTab(blank, (id) => !claimed.has(id))) ?? (await ctx.newPage());
+		if (s.accounts) {
+			const blank = ctx.pages().filter((p) => /^(about:blank|chrome:\/\/newtab)/.test(p.url()));
+			for (const p of blank) {
+				const id = await targetIdOf(p).catch(() => null);
+				if (id && !claimed.has(id) && (await inPlace(s, p).catch(() => false))) {
+					page = p;
+					break;
+				}
+			}
+			page ??= await ctx.newPage();
+		} else page = await guestTab(s, ctx);
 		if (s.targetId) claimed.delete(s.targetId);
 		s.targetId = await targetIdOf(page);
 		claimed.add(s.targetId);
+	}
+	if (!(await inPlace(s, page))) {
+		leaveTabs(s);
+		throw new Error('Nothing was done: your tab was not in the browser session the user allowed you. Try again: you get a new one.');
 	}
 	s.page = page;
 	guardInput(page);
@@ -506,7 +654,7 @@ async function toOpened(s: Session): Promise<Page | null> {
 	for (const page of s.opened.splice(0)) {
 		if (page.isClosed()) continue;
 		const id = await targetIdOf(page).catch(() => null);
-		if (!id || claimed.has(id)) continue;
+		if (!id || claimed.has(id) || !(await inPlace(s, page).catch(() => false))) continue;
 		if (s.targetId) s.under.push(s.targetId);
 		claimed.add(id);
 		s.targetId = id;
@@ -541,7 +689,7 @@ async function canGoBack(page: Page): Promise<boolean> {
  * the last one (Chrome would quit). Not the tab in front while the user is at
  * work in the browser (user-at-work.ts): closing it puts another one under
  * their hands, so it stays open, as the user's. Says whether the session's
- * own tab is closed.
+ * own tab is closed. A browser session of its own closes as a whole.
  */
 async function closeTab(s: Session): Promise<boolean> {
 	if (!s.targetId) return true;
@@ -550,6 +698,13 @@ async function closeTab(s: Session): Promise<boolean> {
 	const front = await frontTab();
 	const busy = !!(await userHolds(front));
 	const stays = (id: string) => busy && (!front || id === front);
+	if (s.guest) {
+		const context = s.guest;
+		const inFront = busy && (!front || (await tabContexts()).get(front) === context);
+		leaveTabs(s);
+		if (!inFront) await closeGuest(context);
+		return !inFront;
+	}
 	for (const before of s.under.splice(0)) {
 		claimed.delete(before);
 		const p = await findTab(ctx.pages(), (id) => id === before);
@@ -574,7 +729,8 @@ export async function endSession(s: Session) {
 	const had = allowed.has(s);
 	dropSlots(s.id);
 	await endAccess(s, 'gone', had);
-	for (const id of [s.targetId, ...s.under]) if (id) claimed.delete(id);
+	leaveTabs(s);
+	void closeLeftGuests();
 }
 
 // One action at a time, whoever asks.
@@ -1016,6 +1172,18 @@ export const plain = (t: string, max = 100) => {
 	return line.length > max ? `${line.slice(0, max)}…` : line;
 };
 
+/** What an agent is told once it is allowed without the user's accounts. */
+const NO_ACCOUNTS =
+	"You are in an empty browser session of your own, without the user's accounts: no site is signed in, and it is wiped when you are done. The user chose that, so do the task without an account where you can. When it needs one, there are two ways. The user can sign in here, for this task only: open the login page and call ask_user. Or, for a site they are signed in to already: call access_done, then wait_for_access with `accounts`, which asks them to let you use their accounts.";
+const WITH_ACCOUNTS =
+	"You are in the user's own browser profile, with the sites they are signed in to. Post, send, buy or change nothing there unless they asked for it.";
+/** Once per access, with the first answer it gets. */
+function which(s: Session): string {
+	if (s.told) return '';
+	s.told = true;
+	return s.accounts ? WITH_ACCOUNTS : NO_ACCOUNTS;
+}
+
 /** The name an agent gives itself. */
 export const nameOf = (server: McpServer) => {
 	const client = server.server.getClientVersion();
@@ -1233,6 +1401,8 @@ export function registerTools(server: McpServer, s: Session) {
 			}
 			const asked = s.dialogs.splice(0);
 			if (asked.length) result.content = [...result.content, { type: 'text', text: asked.join('\n') }];
+			const session = which(s);
+			if (session) result.content = [...result.content, { type: 'text', text: session }];
 			const notes = await newNotes(s, now);
 			if (notes) result.content = [...result.content, { type: 'text', text: notes }];
 			return result;
@@ -1298,9 +1468,16 @@ export function registerTools(server: McpServer, s: Session) {
 				.min(1)
 				.describe(
 					`What the user's task is about, in 3 to 8 words and in the user's language, such as "Compare prices of desk lamps". The user sees it on their page and in the history, and tells you apart from other agents by it: name the subject, not the browser or this request. At most ${MAX_TITLE} characters, nothing secret.`
+				),
+			accounts: z
+				.string()
+				.trim()
+				.optional()
+				.describe(
+					`Leave this out unless the task cannot be done without an account the user is signed in to. Then: which site and what for, in the user's language, such as "Marktplaats, to read your messages". The user sees it, and decides whether you get their accounts or a session without them. At most ${MAX_WHY} characters, nothing secret.`
 				)
 		},
-		async ({ title }: { title: string }, extra) => {
+		async ({ title, accounts }: { title: string; accounts?: string }, extra) => {
 			if (s.denied && !allowed.has(s)) return refusal(DENIED);
 			if (!allowed.has(s) && !s.asked) ask(s, 'use the browser');
 			// Once allowed, the title the user decided on stays; one that comes just after Allow still counts.
@@ -1308,10 +1485,11 @@ export function registerTools(server: McpServer, s: Session) {
 				s.title = plain(title, MAX_TITLE) || null;
 				s.recording?.setTitle(s.title);
 			}
-			if (allowed.has(s)) return text('You have access: go on.');
+			if (!allowed.has(s)) s.wants = plain(accounts ?? '', MAX_WHY) || null;
+			if (allowed.has(s)) return text(['You have access: go on.', which(s)].filter(Boolean).join(' '));
 			const { silent } = await untilTold(extra, 'Waiting for the user to decide');
 			s.lastUsed = Date.now();
-			if (allowed.has(s)) return text('The user allowed it: you have access now. Go on with what you were doing, and call access_done when the task is finished.');
+			if (allowed.has(s)) return text(`The user allowed it: you have access now. Go on with what you were doing, and call access_done when the task is finished. ${which(s)}`);
 			if (s.denied) return refusal(DENIED);
 			return refusal(
 				silent
@@ -1323,7 +1501,7 @@ export function registerTools(server: McpServer, s: Session) {
 
 	server.tool(
 		'access_done',
-		"Give up your access to the browser, when the task that needed it is finished. Always call it then: the browser is signed in to the user's accounts. The user has to allow you again after it. Closes your tab, unless keep_tab.",
+		"Give up your access to the browser, when the task that needed it is finished. Always call it then: the browser may be signed in to the user's accounts. The user has to allow you again after it. Closes your tab, unless keep_tab.",
 		{ keep_tab: z.boolean().default(false).describe('Leave the tab open, when the user should look at the page or finish something there') },
 		async ({ keep_tab }: { keep_tab: boolean }) => {
 			if (!allowed.has(s)) {

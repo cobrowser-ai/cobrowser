@@ -29,7 +29,7 @@ your server                                          any device
 - **Its own container and profile.** Never point the driver at a Chrome that
   is used for something else, with that one's sign-ins.
 - **An agent can do nothing until you allow it.** Every tool is refused until
-  you click **Allow access** for that agent on your page, which shows what it
+  you allow that agent on your page, which shows what it
   wants to do. The refusal tells the agent where to send you and which
   session number it has there. Allowing one agent allows no other.
   - After the refusal the agent calls `wait_for_access`, which stays open
@@ -46,12 +46,12 @@ your server                                          any device
     action halfway fails. What Chrome was already told to do (a click made, a
     page loading) is not undone. While no agent is allowed the server does not
     drive Chrome at all: it only asks it for the list of tabs, for the page,
-    and to bring one to the front when you click **Show**.
+    to bring one to the front when you click **Show**, and to close the window
+    of an agent without your accounts (the next rule).
   - Tabs and sign-ins stay. `access_done` closes the agent's tab unless it
     keeps it for you; when you stop an agent or its time runs out, the tab
     stays, for you to close.
-  - It decides when an agent has access, not to what: an allowed agent
-    reaches every site you are signed in to, bar the blocked ones.
+  - You allow it with or without your accounts, see the next rule.
   - The page shows what an agent does, without the text it types.
     (The history does keep it, see below.)
   - It also shows why, in the agent's own words: the tools that act (open,
@@ -61,7 +61,7 @@ your server                                          any device
     action without one still runs, and the page then shows only the action.
   - Each action has the icon of its kind (`mcp/src/icons.ts`), always beside
     the words, on the card and in the history.
-  - **Allow access** puts the agent's tab in front when it still has one, no
+  - Allowing an agent puts its tab in front when it still has one, no
     other agent has access and you are not at work in the browser yourself.
     Otherwise the tab comes in front at the agent's first action.
   - **Deny** clears a request and tells the agent no; its later calls no
@@ -70,8 +70,8 @@ your server                                          any device
     going on now or the last one (see History below). It opens over the
     browser, which stays connected under it, as **History** does. **Show** on
     an agent goes back to the browser with its tab in front, **Back to the
-    browser** to the browser as it was. An agent that finished has no **Allow
-    access** until it asks again.
+    browser** to the browser as it was. An agent that finished has no buttons to
+    allow it until it asks again.
   - An agent has one card, also when it comes back with another task: the card
     is then about the new one, and the tasks before it (the last 20) are folded
     under it, in **earlier tasks**, each with how it ended and a link to its
@@ -102,6 +102,37 @@ your server                                          any device
     their session closes or has been idle for 30 minutes (`MCP_IDLE_MINUTES`).
   - **Show** brings an agent's tab to the front, and the agent whose tab is
     in front is marked. An agent's next action brings its own tab forward.
+- **Without your accounts, unless you say otherwise.** There are two buttons.
+  - **Allow without my accounts**: the agent gets a browser session of its own,
+    in its own window. It starts empty, so no site is signed in, and two agents
+    share nothing. It is wiped when the agent says it is finished, when it
+    disconnects, when you archive it and when Chrome restarts. After
+    **Stop access**, or when its time ran out, the window stays for you to see,
+    and the same agent goes on in it if you allow it that way again.
+  - **Allow with my accounts**: it works in your own profile and reaches every
+    site you are signed in to, bar the blocked ones. There is no choice per site.
+  - An agent can ask for your accounts, with what it needs them for
+    (`accounts` in `wait_for_access`). Your page shows that in quotes, as its own
+    claim. It changes nothing by itself: you still choose.
+  - How it holds: the session is one that Chrome keeps apart itself, as it does
+    an incognito window. Before each action the server asks Chrome in which
+    session the agent's tab is, and does nothing when it is another one. When
+    the session cannot be made, the action fails; it never falls back to your
+    profile. Its requests go through the same egress proxy.
+  - Its window looks like yours and covers it. While there is one, a bar over the
+    browser says which of the two is in front, and **My own browser** brings
+    yours there. What you sign in to in the agent's window is for that task only,
+    and the agent can use it. A window whose agent is gone stays while it is in
+    front, and is wiped when you leave it. **Browser only** has no such bar.
+  - Which window is in front the server reads from the screen (`xwininfo`), since
+    with more than one Chrome's own list does not tell, and a page can claim
+    anything. It knows a window by its size, so each is a pixel taller than the
+    one before.
+  - What it costs: sites see a visitor they do not know, so they may ask for a
+    human check or a login sooner.
+  - Not covered: sites still see your address, and can tell from the browser's
+    other traits that it is the same one. And the agent can send what it was
+    told in its chat to any site, in either session.
 - **What agents did is kept, with pictures.** **History** on your page has
   one recording for each time an agent had access: every action with its
   time, the reason the agent gave for it, the page's address and whether it worked, a picture of the page after
@@ -410,7 +441,7 @@ your server                                          any device
 | `browser_back` | One page back, or out of a tab a click opened |
 | `browser_screenshot` | What the browser shows |
 | `ask_user` | Asks you to do something in the browser (a human check, a login, a code) and waits until you say on your page that it is done, or that you cannot |
-| `wait_for_access` | Waits until you allow or deny the agent, so it goes on by itself; takes a `title` for the task, shown on your page |
+| `wait_for_access` | Waits until you allow or deny the agent, so it goes on by itself; takes a `title` for the task and, when it needs them, `accounts` with what it needs yours for, both shown on your page |
 | `access_done` | Gives up the agent's access when its task is finished; `keep_tab` leaves the tab for the user |
 | `site_notes` | Lists the notes for sites that are in use, yours and those agents wrote |
 | `site_note_add` | Writes a note for the site the tab is on, when you ask for it; it waits for your OK on your page |

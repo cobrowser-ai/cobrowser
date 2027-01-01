@@ -89,6 +89,8 @@ type Info = {
 	started: number;
 	/** What it asked for when the user allowed it. */
 	asked?: string;
+	/** Allowed with the user's accounts, or in a session without them. Not in recordings from before there was a choice. */
+	accounts?: boolean;
 	ended?: number;
 	why?: string;
 };
@@ -110,10 +112,10 @@ export class Recording {
 	private pictures = 0;
 	private last: { digest: string; name: string } | null = null;
 
-	constructor(agent: string, session: string, asked?: string, title?: string | null) {
+	constructor(agent: string, session: string, asked?: string, title?: string | null, accounts?: boolean) {
 		const started = Date.now();
 		const id = `${new Date(started).toISOString().replace(/\D/g, '')}-${session}`;
-		this.info = { id, agent, title: title ?? undefined, session, started, asked };
+		this.info = { id, agent, title: title ?? undefined, session, started, asked, accounts };
 		this.dir = join(DIR, id);
 	}
 
