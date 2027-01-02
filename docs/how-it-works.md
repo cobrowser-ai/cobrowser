@@ -105,7 +105,8 @@ your server                                          any device
     can make that up. Docker can put its own address in its place, for an agent on the same
     computer and on some setups for all of them; the card then says that
     Docker hides it.
-  - Each card says how the agent stands: **Asks for access**, **Has access**,
+  - A card of an agent that asks for access shows what it wants and the buttons
+    to answer. The others say how the agent stands: **Has access**,
     **Needs you** (it asked you to do something in the browser, see below),
     **Working**, **Done** (it called `access_done`), **Timed out** (nothing
     done for a while, without saying it was finished), **Stopped** or

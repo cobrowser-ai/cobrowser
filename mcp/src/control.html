@@ -18,11 +18,12 @@ h1{font-size:1.1rem;margin:0;display:flex;align-items:center;gap:.5rem}h1 svg{wi
 .badges{display:flex;flex-wrap:wrap;gap:.35rem;margin:.25rem 0}
 .badge{background:var(--strong);color:var(--on-strong);border-radius:99px;padding:.05rem .55rem;font-size:.78rem;white-space:nowrap}
 .state{background:var(--quiet);color:var(--ink)}:is(.asks,.needs) .state{background:#2563eb;color:#fff}.on .state{background:#a34700;color:#fff}.done .state{background:#1a6a1a;color:#fff}
-.top{display:flex;justify-content:space-between;gap:.5rem}.name{font-weight:600;overflow-wrap:anywhere}
-.id{font-family:ui-monospace,monospace;font-size:.8rem;color:var(--faint)}
+.name{display:block;font-weight:600;overflow-wrap:anywhere}
+.id{font-family:ui-monospace,monospace;font-size:.95em}
 :is(#agents,#unused-agents) p{margin:.25rem 0 0;font-size:.9rem;color:var(--soft);overflow-wrap:anywhere}
-.facts{display:grid;grid-template-columns:fit-content(6.5rem) 1fr;gap:.15rem .7rem;margin:.4rem 0 0;font-size:.9rem}
-.facts dt{color:var(--faint)}.facts dd{margin:0;overflow-wrap:anywhere}.facts .when{display:block;font-size:.8rem;color:var(--faint)}
+/* A label above its text, so the text has the whole width; the time is at the end of the label's line. */
+.facts{margin:.65rem 0 .35rem;font-size:.9rem}
+.facts dt{display:flex;justify-content:space-between;gap:.5rem;font-size:.8rem;color:var(--faint)}.facts dd{margin:0;overflow-wrap:anywhere}.facts dd+dt{margin-top:.5rem}
 .facts .why{font-style:italic}
 button{margin-top:.5rem;width:100%;padding:.45rem .5rem;font:inherit;border:0;border-radius:6px;background:var(--strong);color:var(--on-strong);cursor:pointer}
 button.stop{background:var(--stop);color:#fff}button.profile{background:#2563eb;color:#fff}button.private{background:var(--private);color:#fff}button.deny{background:var(--no);color:var(--bad)}button:disabled{opacity:.5;cursor:default}
@@ -227,10 +228,9 @@ function card(id) {
 		parent.append(e);
 		return e;
 	};
-	const top = make('div', 'top');
-	const c = { li, name: make('span', 'name', top), id: make('span', 'id', top), agent: make('p', ''), facts: make('dl', 'facts'), note: make('p', ''), buttons: {} };
-	const badges = make('div', 'badges');
-	top.after(badges);
+	const c = { li, name: make('span', 'name'), agent: make('p', ''), facts: make('dl', 'facts'), note: make('p', ''), buttons: {} };
+	const badges = (c.badges = make('div', 'badges'));
+	c.name.after(badges);
 	c.state = make('span', 'badge state', badges);
 	c.badge = make('span', 'badge', badges);
 	c.need = make('p', 'need');
@@ -239,7 +239,10 @@ function card(id) {
 	c.need.append(from, asked);
 	c.needFrom = from;
 	c.needText = asked;
-	c.id.textContent = id;
+	// Who it is, in one line: its name, the session it can tell the user in its chat, and its address.
+	c.who = make('span', '', c.agent);
+	make('span', 'id', c.agent).textContent = id;
+	c.from = make('span', '', c.agent);
 	c.badge.textContent = 'On screen';
 	const row = make('div', 'row');
 	const row2 = make('div', 'row');
@@ -488,9 +491,12 @@ function show(state) {
 		c.li.className = `${kindOf(a)}${a.shown && !frame ? ' shown' : ''}`;
 		c.name.textContent = a.title || a.name;
 		// Not what the agent says, as its name is, but what the server sees.
-		const from = fromOf(a.from);
-		c.agent.textContent = a.title ? `${a.name}, from ${from}` : `From ${from}`;
+		c.who.textContent = a.title ? `${a.name} ` : '';
+		c.from.textContent = `, from ${fromOf(a.from)}`;
 		c.state.textContent = stateOf(a);
+		// One that asks says so itself, with what it wants and the buttons to answer.
+		c.state.hidden = kindOf(a) === 'asks';
+		c.badges.hidden = c.state.hidden && c.badge.hidden;
 		c.need.hidden = !a.need;
 		c.needAt = a.need?.at ?? '';
 		if (a.need) {
@@ -537,15 +543,14 @@ function showFacts(c, a, now) {
 		if (sign) dd.prepend(sign);
 		if (when) {
 			const w = document.createElement('span');
-			w.className = 'when';
 			w.textContent = when;
-			dd.append(w);
+			dt.append(w);
 		}
 		return [dt, dd];
 	}));
 	c.facts.hidden = !rows.length;
 	c.note.textContent = a.access ? ''
-		: a.asked ? (a.waiting ? 'It is waiting for your answer.' : 'After you allow it, tell it in its chat to go on.')
+		: a.asked ? (a.waiting ? '' : 'After you allow it, tell it in its chat to go on.')
 		: a.denied ? 'You said no. It cannot use the browser.'
 		: a.ended ? ENDED[a.ended] : 'It has not asked for the browser.';
 	c.note.hidden = !c.note.textContent;
