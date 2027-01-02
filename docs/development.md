@@ -3,6 +3,7 @@
 ```bash
 ./build.sh                                   # the base, then the image
 cd base && npm test                          # the launcher and the policy
+cd nas && node --test                        # the filter of system calls
 cd mcp && npm ci && npm run check            # the server's types
 ```
 

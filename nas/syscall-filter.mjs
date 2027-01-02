@@ -26,6 +26,15 @@
 //   dialog for a passkey or a security key never comes up, so it gets that
 //   one. The one for its list of networks is the one for traffic control too,
 //   so that stays shut, and start.sh gives Chrome a flag for what it lacks.
+// - An administrator has older doors too, on a socket that is allowed: options
+//   of a socket (setsockopt, getsockopt) for packet filters (iptables and its
+//   kin, IPVS), for IPsec policy and for TCP's repair mode, and calls on a
+//   socket (ioctl) that change a network's devices, addresses and routes, or
+//   make a bridge, a VLAN or a tunnel. In this container's own network the
+//   kernel refused those to Chrome's user already, in a network of its own it
+//   got through (tried). Now the answer is the same in both. Of the calls on
+//   a socket about networks, the ones a program finds an interface's name,
+//   number or address with stay.
 // - Only 64-bit calls, and none newer than Docker's profile knows.
 //
 // no-namespaces.bpf goes on top of it for the egress proxy and the MCP server,
@@ -56,8 +65,11 @@ const REFUSED = {
 };
 /** The newest call Docker's profile knows (removexattrat): anything after it does not exist, as far as programs here can tell. */
 const NEWEST = 466;
+const IOCTL = 16;
 const SOCKET = 41;
 const SOCKETPAIR = 53;
+const SETSOCKOPT = 54;
+const GETSOCKOPT = 55;
 const CLONE = 56;
 const PERSONALITY = 135;
 const UNSHARE = 272;
@@ -74,6 +86,32 @@ const [STREAM, DATAGRAM] = [1, 2];
 /** Of the sockets to the kernel itself (netlink), the one it tells of devices on. */
 const DEVICES = 15;
 
+/**
+ * The options of a socket that are for a network's administrator, by the level they are asked at. IPsec policy for one
+ * socket: 16 and 17 in IPv4, 34 and 35 in IPv6. Packet filters and multicast routing take the numbers after the
+ * protocol's own: from 64 in IPv4 (iptables 64, arptables 96, ebtables 128, routing 200, IPVS 1152), whose own end
+ * at 52. IPv6 has options of its own among ip6tables' numbers (66 and 67, a packet's traffic class, and on to 78), so
+ * there it is ip6tables' four, and all from 80. In TCP it is the repair mode (19), which the other repair options need.
+ */
+const ADMINISTRATORS_OPTIONS = [
+	{ level: 0, options: [16, 17], after: 63 },
+	{ level: 41, options: [34, 35, 64, 65, 68, 69], after: 79 },
+	{ level: 6, options: [19] },
+];
+/**
+ * Calls on a socket about networks have the numbers 0x8900 to 0x89ff. These stay, and change nothing there: who gets
+ * a socket's signals (01 to 04), whether urgent data is next (05), when the last packet came (06, 07), an interface's
+ * name (10), the list of them (12), and of one its flags (13), addresses (15, 17, 19, 1b), metric (1d), largest packet
+ * (21), hardware address (27), number (33), queue length (42) and memory map (70), and how much of a TCP socket's data
+ * is not sent yet (4b). Not a number that asks or changes by what is in memory, where a filter cannot look: ethtool
+ * (46), VLANs (82, 83), the bridge's older call (40), a device's own (f0 to ff). Nor the few more that only ask, about
+ * a neighbour, a bond or a device's clock: nothing here asks.
+ */
+const ASKING = [
+	0x8901, 0x8902, 0x8903, 0x8904, 0x8905, 0x8906, 0x8907, 0x8910, 0x8912, 0x8913, 0x8915, 0x8917, 0x8919, 0x891b,
+	0x891d, 0x8921, 0x8927, 0x8933, 0x8942, 0x894b, 0x8970,
+];
+
 // The kernel's instructions, each [code, steps when true, steps when false, value]. A filter works on one value at a
 // time, loaded from what it is told of the call: the number at 0, the kind of processor at 4, the arguments from 16.
 const load = (at) => [0x20, 0, 0, at];
@@ -88,6 +126,25 @@ const when = (test, k, then) => [[JUMP[test], 0, then.length, k >>> 0], ...then]
 const X86_64 = 0xc000003e;
 
 const tcpOrUdp = [argument(1), only(0xf), ...when('is', STREAM, [allow]), ...when('is', DATAGRAM, [allow]), refuse(EPERM)];
+// "Not permitted" is what the kernel itself says to whoever is not the administrator.
+const options = [
+	argument(1),
+	...ADMINISTRATORS_OPTIONS.flatMap(({ level, options, after }) =>
+		when('is', level, [
+			argument(2),
+			...options.flatMap((option) => when('is', option, [refuse(EPERM)])),
+			...(after === undefined ? [] : when('over', after, [refuse(EPERM)])),
+			allow,
+		]),
+	),
+	allow,
+];
+const onNetworks = [
+	argument(1),
+	only(0xffffff00),
+	...when('is', 0x8900, [argument(1), ...ASKING.flatMap((call) => when('is', call, [allow])), refuse(EPERM)]),
+	allow,
+];
 
 const container = [
 	load(4),
@@ -109,6 +166,9 @@ const container = [
 		refuse(EAFNOSUPPORT),
 	]),
 	...when('is', SOCKETPAIR, [argument(0), ...when('is', UNIX, [allow]), refuse(EAFNOSUPPORT)]),
+	...when('is', SETSOCKOPT, options),
+	...when('is', GETSOCKOPT, options),
+	...when('is', IOCTL, onNetworks),
 	// As Docker: Linux as usual, or as an older one, and asking which it is.
 	...when('is', PERSONALITY, [argument(0), ...[0, 8, 0x20000, 0x20008, 0xffffffff].flatMap((kind) => when('is', kind, [allow])), refuse(EPERM)]),
 	allow,

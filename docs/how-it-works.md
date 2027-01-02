@@ -351,13 +351,17 @@ your server                                          any device
     three kinds of namespace the sandbox needs. Whoever makes a network of
     their own is its administrator, which opens parts of the kernel that have
     had holes for just that (traffic control, IPsec, nftables), so the kinds of
-    socket those are reached through are refused too. Docker's filter lets
-    those pass. One of them is how Chrome gets its list of networks. It has a
-    flag in its place (`--allow-loopback-in-peer-connection`), without which a
-    page's first WebRTC connection could wait for ever. If the filter cannot be
-    put on, the app does not start. (Where Docker is given a filter of your own
-    that allows the namespaces, from a file on the host, that one stays and the
-    script adds none.)
+    socket those are reached through are refused too. So is what an
+    administrator does through an ordinary socket: its options for iptables
+    and its kin, for IPsec and for TCP's repair mode, and the calls that
+    change a network's devices, addresses and routes. Docker's filter lets
+    all of that pass. One of those kinds of socket is how Chrome gets its
+    list of networks. It has a flag in its place
+    (`--allow-loopback-in-peer-connection`), without which a page's first
+    WebRTC connection could wait for ever. If the filter cannot be put on, the
+    app does not start. (Where Docker is given a filter of your own that allows
+    the namespaces, from a file on the host, that one stays and the script adds
+    none.)
   - The log says which it is, `[Chrome] Sandbox: on` or `off`, and when it is
     off what it takes. Without the two lines Chrome runs without its sandbox,
     as before.
