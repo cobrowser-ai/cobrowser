@@ -25,6 +25,7 @@ downloading reach its disk.
 | `DownloadRestrictions: 3` | No downloads. |
 | `ExtensionInstallBlocklist: ["*"]` | No extensions, but those on your page's list. |
 | `PasswordManagerEnabled: false` | No saved passwords: Chrome fills one into a login page by itself. |
+| `AutofillAddressEnabled: false`, `AutofillCreditCardEnabled: false` | No memory of forms: what was typed into them, addresses, cards. Chrome offers those in a field of the same name on any site, in an agent's private window too; see below. |
 | `PasswordLeakDetectionEnabled: false` | No question to Google after a sign-in whether the password has leaked. When it has, Chrome puts a box over the page that takes the keyboard, and a program that drives the page is not told. |
 
 ## The debugging port's own pages
@@ -39,6 +40,23 @@ or in a frame.
 `127.x.y.z` addresses cannot be listed, since the policy takes no ranges. The
 egress proxy refuses them.
 
+## What Chrome remembers of forms
+
+Chrome keeps what is typed into a form and sent, without asking, and offers it
+in a field of the same name on any site. It does that in every session of the
+profile, so also in the private window of an agent that works without your
+accounts, as it does in an incognito window. A page's script cannot read what is
+offered, and an agent's Enter did not take it. But with one highlighted (a
+click, then Down twice) the field shows it, and so does a screenshot: an agent
+in a private window on one site got an e-mail address that was typed in the
+profile on another (Chrome 159).
+
+With the two keys nothing is offered and nothing new is kept, in your own window
+either. `AutofillAddressEnabled` is also the key for what was typed into single
+fields, not for addresses alone. Saved addresses and cards, which the keys are
+named for, were not tried. What a profile kept before stays in its files,
+unused; a fresh profile is without it.
+
 ## Left out on purpose
 
 `DeveloperToolsAvailability`: switching the developer tools off by that policy
@@ -51,4 +69,6 @@ In the image's browser:
 
 - `http://127.0.0.1:9223/json/version` shows "This page is blocked";
 - `Ctrl+Shift+I` says that DevTools are not allowed;
-- `Ctrl+O` and `Ctrl+S` open no dialog.
+- `Ctrl+O` and `Ctrl+S` open no dialog;
+- a word typed into a form and sent is not offered in a field of the same name
+  on another site (click the field, then Down twice).

@@ -8,5 +8,7 @@
   "EnableMediaRouter": false,
   "MaxConnectionsPerProxy": 99,
   "PasswordLeakDetectionEnabled": false,
-  "PasswordManagerEnabled": false
+  "PasswordManagerEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false
 }

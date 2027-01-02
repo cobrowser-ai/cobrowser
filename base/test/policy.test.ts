@@ -28,6 +28,8 @@ describe("managed Chrome policy", () => {
     // README, not in the file.
     assert.deepEqual(Object.keys(policy).sort(), [
       "AllowFileSelectionDialogs",
+      "AutofillAddressEnabled",
+      "AutofillCreditCardEnabled",
       "DownloadRestrictions",
       "EnableMediaRouter",
       "ExtensionInstallBlocklist",
@@ -73,6 +75,16 @@ describe("managed Chrome policy", () => {
   it("saves no password, and asks nobody whether one has leaked", () => {
     assert.equal(policy.PasswordManagerEnabled, false);
     assert.equal(policy.PasswordLeakDetectionEnabled, false);
+  });
+
+  it("remembers nothing of forms, which an agent's private window would be offered too", () => {
+    // Chrome keeps what is typed into a form and offers it in a field of the
+    // same name, on any site and in every session of the profile, a private
+    // window included. An agent's screenshot showed a value that was typed in
+    // the profile (tried, Chrome 159). The first key is also the one for what
+    // was typed into single fields, not for addresses alone.
+    assert.equal(policy.AutofillAddressEnabled, false);
+    assert.equal(policy.AutofillCreditCardEnabled, false);
   });
 
   it("blocks extension installs", () => {

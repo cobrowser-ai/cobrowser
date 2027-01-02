@@ -128,6 +128,12 @@ your server                                          any device
     session the agent's tab is, and does nothing when it is another one. When
     the session cannot be made, the action fails; it never falls back to your
     profile. Its requests go through the same egress proxy.
+  - One thing Chrome would share with such a session is what it remembers of
+    forms. What was typed into a form in your profile came up in a field of the
+    same name in a private window, on another site, and the agent's screenshot
+    showed it (tried). So the policy turns that memory off for the whole
+    browser ([why each key](../base/chrome-policies/README.md)): your own
+    window offers no earlier entries either.
   - Its window looks like yours and covers it. While there is one, a bar over the
     browser says which of the two is in front, and **My profile** brings
     yours there. What you sign in to in the agent's window is for that task only,
