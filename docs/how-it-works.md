@@ -112,14 +112,14 @@ your server                                          any device
   - **Show** brings an agent's tab to the front, and the agent whose tab is
     in front is marked. An agent's next action brings its own tab forward.
 - **In a private window, or with your profile.** There are two buttons.
-  - **Run in private window**: the agent gets a browser session of its own,
+  - **Run with my profile**: the agent works in your own profile and reaches every
+    site you are signed in to, bar the blocked ones. There is no choice per site.
+  - **Run in private window**: it gets a browser session of its own,
     in its own window. It starts empty, so no site is signed in, and two agents
     share nothing. It is wiped when the agent says it is finished, when it
     disconnects, when you archive it and when Chrome restarts. After
     **Stop access**, or when its time ran out, the window stays for you to see,
     and the same agent goes on in it if you allow it that way again.
-  - **Run with my profile**: it works in your own profile and reaches every
-    site you are signed in to, bar the blocked ones. There is no choice per site.
   - An agent can ask for your accounts, with what it needs them for
     (`accounts` in `wait_for_access`). Your page shows that in quotes, as its own
     claim. It changes nothing by itself: you still choose.

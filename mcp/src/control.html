@@ -5,41 +5,42 @@
 <style>
 %%COLOURS%%
 *{box-sizing:border-box}
-body{font:15px/1.45 system-ui,sans-serif;margin:0;height:100dvh;display:grid;grid-template-columns:20rem 1fr;background:var(--page);color:var(--ink)}
-aside{padding:1rem;overflow-y:auto;display:flex;flex-direction:column;gap:.75rem}
+/* Small beside the browser, of normal size on a phone (below). */
+html{font-size:90%}body{font:.94rem/1.4 system-ui,sans-serif;margin:0;height:100dvh;display:grid;grid-template-columns:320px 1fr;background:var(--page);color:var(--ink)}
+aside{padding:.8rem;overflow-y:auto;display:flex;flex-direction:column;gap:.6rem}
 h1{font-size:1.1rem;margin:0;display:flex;align-items:center;gap:.5rem}h1 svg{width:1.75rem;height:1.75rem}
 #status{margin:0;font-weight:600}#status.on{color:var(--busy)}#scheme{margin:.4rem 0 0;font-size:.85rem;color:var(--soft)}
 #error{margin:0;color:var(--bad)}
-:is(#agents,#unused-agents){list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.75rem}
-:is(#agents,#unused-agents)>li{background:var(--card);border-radius:10px;padding:.8rem;box-shadow:0 1px 4px #0002;border-left:4px solid var(--line)}
-:is(#agents,#unused-agents)>li.shown{outline:2px solid var(--ink)}
-.badges{display:flex;flex-wrap:wrap;gap:.35rem;margin:.35rem 0}
-.badge{background:var(--strong);color:var(--on-strong);border-radius:99px;padding:.05rem .55rem;font-size:.75rem;white-space:nowrap}
+:is(#agents,#unused-agents){list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.6rem}
+:is(#agents,#unused-agents)>li{background:var(--card);border-radius:10px;padding:.7rem .8rem;border:1px solid var(--line)}
+/* One line around a card: ink for the one on screen, blue for one that needs the user. */
+:is(#agents,#unused-agents)>li.shown{border-color:var(--ink)}:is(#agents,#unused-agents)>li:is(.asks,.needs){border-color:var(--blue)}
+.badges{display:flex;flex-wrap:wrap;gap:.35rem;margin:.25rem 0}
+.badge{background:var(--strong);color:var(--on-strong);border-radius:99px;padding:.05rem .55rem;font-size:.78rem;white-space:nowrap}
 .state{background:var(--quiet);color:var(--ink)}:is(.asks,.needs) .state{background:#2563eb;color:#fff}.on .state{background:#a34700;color:#fff}.done .state{background:#1a6a1a;color:#fff}
-:is(#agents,#unused-agents)>li.done{border-left-color:var(--good)}:is(#agents,#unused-agents)>li:is(.asks,.needs){border-left-color:var(--blue)}:is(#agents,#unused-agents)>li.on{border-left-color:#d97706}
 .top{display:flex;justify-content:space-between;gap:.5rem}.name{font-weight:600;overflow-wrap:anywhere}
 .id{font-family:ui-monospace,monospace;font-size:.8rem;color:var(--faint)}
 :is(#agents,#unused-agents) p{margin:.25rem 0 0;font-size:.9rem;color:var(--soft);overflow-wrap:anywhere}
-.facts{display:grid;grid-template-columns:fit-content(6.5rem) 1fr;gap:.2rem .75rem;margin:.5rem 0 0;font-size:.9rem}
+.facts{display:grid;grid-template-columns:fit-content(6.5rem) 1fr;gap:.15rem .7rem;margin:.4rem 0 0;font-size:.9rem}
 .facts dt{color:var(--faint)}.facts dd{margin:0;overflow-wrap:anywhere}.facts .when{display:block;font-size:.8rem;color:var(--faint)}
 .facts .why{font-style:italic}
-button{margin-top:.6rem;width:100%;padding:.55rem;font:inherit;border:0;border-radius:6px;background:var(--strong);color:var(--on-strong);cursor:pointer}
-button.stop{background:var(--stop);color:#fff}button:disabled{opacity:.5;cursor:default}
+button{margin-top:.5rem;width:100%;padding:.45rem .5rem;font:inherit;border:0;border-radius:6px;background:var(--strong);color:var(--on-strong);cursor:pointer}
+button.stop{background:var(--stop);color:#fff}button.profile{background:#2563eb;color:#fff}button.private{background:var(--private);color:#fff}button.deny{background:var(--no);color:var(--bad)}button:disabled{opacity:.5;cursor:default}
 #agents .need{margin:.5rem 0 0;padding:.6rem;border-radius:6px;background:var(--need);color:var(--ink)}.need q{display:block;font-weight:600;margin-top:.15rem}
 .row{display:flex;gap:.5rem}button.plain,a.view{background:var(--quiet);color:var(--ink)}
-:is(#agents,#unused-agents) .row{flex-wrap:wrap;row-gap:0}:is(#agents,#unused-agents) .row>*{flex:1 1 auto;width:auto}
-a.view{margin-top:.6rem;padding:.55rem;border-radius:6px;text-align:center;text-decoration:none}
+:is(#agents,#unused-agents) .row{flex-wrap:wrap;row-gap:0}:is(#agents,#unused-agents) .row>*{flex:1 1 auto;width:auto}:is(#agents,#unused-agents) .row>.profile{flex-basis:100%}
+a.view{margin-top:.5rem;padding:.45rem .5rem;border-radius:6px;text-align:center;text-decoration:none}
 #stop-all{margin:0}
 #unused summary{cursor:pointer;font-size:.9rem;color:var(--soft);padding:.25rem 0}#unused[open] summary{margin-bottom:.5rem}#unused .hint{margin:0 0 .75rem;font-size:.9rem;color:var(--soft)}
-:is(#update,#note){background:var(--card);border-radius:10px;padding:.8rem;box-shadow:0 1px 4px #0002;border-left:4px solid var(--good);font-size:.9rem}
+:is(#update,#note){background:var(--card);border-radius:10px;padding:.7rem .8rem;border:1px solid var(--line);font-size:.9rem}
 :is(#update,#note) h2{font-size:1rem;margin:0}:is(#update,#note) p{margin:.25rem 0 0;color:var(--soft)}#update ul{margin:.4rem 0 0;padding-left:1.1rem;max-height:10rem;overflow-y:auto}#update a.view{display:block}
 #update .problem{color:var(--bad);overflow-wrap:anywhere}#update progress{display:block;width:100%;margin-top:.5rem}
-#note{border-left-color:var(--blue);overflow-wrap:anywhere}#note blockquote{margin:.6rem 0;padding:.6rem;border-radius:6px;background:var(--page)}
+#note{border-color:var(--blue);overflow-wrap:anywhere}#note blockquote{margin:.6rem 0;padding:.6rem;border-radius:6px;background:var(--page)}
 #version{margin:0;font-size:.8rem;color:var(--faint)}
 .links{margin-top:auto;font-size:.9rem;display:flex;flex-wrap:wrap;gap:.25rem 1rem}.links a{color:inherit}
 a.view[aria-current]{background:var(--strong);color:var(--on-strong)}
 #stage{position:relative;min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr)}#browser{grid-row:2}
-#window{display:flex;align-items:center;gap:1rem;padding:.4rem 1rem;background:var(--card);border-left:4px solid var(--good);font-size:.9rem}#window.guest{background:var(--need);border-left-color:var(--blue)}
+#window{display:flex;align-items:center;gap:1rem;padding:.4rem 1rem;background:var(--card);border-bottom:1px solid var(--line);font-size:.9rem}#window-own b{color:var(--blue)}#window.guest{background:var(--private);border-bottom-color:var(--private);color:#fff}
 #window p{margin:0;flex:1;display:grid}#window span{grid-area:1/1;align-self:center}#window button{margin:0;width:auto;flex:none;padding:.35rem .8rem}
 #window.guest #window-own,#window:not(.guest) :is(#window-guest,button){visibility:hidden}
 iframe{display:block;border:0;width:100%;height:100%;background:#282828}
@@ -66,7 +67,7 @@ iframe{display:block;border:0;width:100%;height:100%;background:#282828}
 [hidden]{display:none!important}
 #strip-agents .icon{width:1.1rem;height:1.1rem;vertical-align:middle}.facts dd .icon{margin-right:.35rem}
 @media (min-width:801px){body.narrow{grid-template-columns:3.25rem 1fr}.narrow aside{display:none}.narrow #strip{display:flex}}
-@media (max-width:800px){#collapse{display:none}body{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;min-height:100dvh}aside{overflow:visible}#stage{height:75dvh}#over{border-left:0}.links{margin-top:0}}
+@media (max-width:800px){html{font-size:100%}button,a.view{padding:.6rem .5rem}#collapse{display:none}body{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;min-height:100dvh}aside{overflow:visible}#stage{height:75dvh}#over{border-left:0}.links{margin-top:0}}
 </style></head><body>
 %%ICONS%%
 <nav id="strip" aria-label="Agents">
@@ -90,7 +91,7 @@ iframe{display:block;border:0;width:100%;height:100%;background:#282828}
 <p id="version" hidden></p>
 </aside>
 <div id="stage">
-<div id="window" role="status" hidden><p><span id="window-own">This is <b>your profile</b>, with the sites you are signed in to.</span><span id="window-guest"></span></p><button id="window-back">My profile</button></div>
+<div id="window" role="status" hidden><p><span id="window-own">This is <b>your profile</b>, with the sites you are signed in to.</span><span id="window-guest"></span></p><button id="window-back" class="plain">My profile</button></div>
 <iframe id="browser" src="%%NOVNC%%" title="The browser" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 <section id="over" aria-label="History" hidden><div class="bar"><button id="back">&larr; Back to the browser</button></div></section>
 <button id="nye" hidden><canvas></canvas><span><b></b><i></i><small>Click to go to the browser</small></span></button>
@@ -251,10 +252,10 @@ function card(id) {
 	for (const [action, label, cls, where] of [
 		['done', 'Done, continue', '', row],
 		['cannot', "Can't do this", 'plain', row],
-		['allow', 'Run in private window', '', row],
-		['allow-accounts', 'Run with my profile', 'plain', row],
+		['allow-accounts', 'Run with my profile', 'profile', row],
+		['allow', 'Run in private window', 'private', row],
 		['stop', 'Stop access', 'stop', row],
-		['deny', 'Deny access', 'plain', row],
+		['deny', 'Deny access', 'deny', row],
 		['show', 'Show', 'plain', row2],
 		['archive', 'Archive', 'plain', row2]
 	]) {
