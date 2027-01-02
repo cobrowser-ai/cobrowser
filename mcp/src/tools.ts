@@ -82,6 +82,8 @@ export type Session = {
 	lastUsed: number;
 	/** What its task is about, in its own words, for the user to tell agents apart. */
 	title: string | null;
+	/** Where its requests came from (address.ts), the last one last. */
+	from: string[];
 	/** When it connected or last came with a new request: the page has the newest on top. */
 	newAt: number;
 	/** Domains whose notes this session has been given already. */
@@ -147,6 +149,7 @@ export function newSession(id: string): Session {
 		cursor: { x: 300 + Math.random() * 400, y: 200 + Math.random() * 300 },
 		lastUsed: Date.now(),
 		title: null,
+		from: [],
 		newAt: Date.now(),
 		notesShown: new Set(),
 		consentTried: new Set(),
@@ -208,10 +211,19 @@ const WAIT_SIGN_MS = 20_000;
 const MAX_TITLE = 80;
 const MAX_WHY = 150;
 const MAX_NEED = 200;
+/** How many of the addresses an agent came from are kept. */
+const MAX_PLACES = 20;
 /** How many earlier tasks the page lists for an agent; the history has them all. */
 const MAX_EARLIER = 20;
 
 export const hasAccess = (s: Session) => allowed.has(s);
+
+/** A request of the agent came from `place`. One that it came from before moves to the end. */
+export function cameFrom(s: Session, place: string) {
+	if (s.from.at(-1) === place) return;
+	s.from = [...s.from.filter((p) => p !== place), place].slice(-MAX_PLACES);
+	s.recording?.cameFrom(place);
+}
 
 /** A new task begins: the one before goes to the earlier ones. */
 function newTask(s: Session) {
@@ -244,7 +256,7 @@ export function allowAccess(s: Session, name: string, accounts: boolean) {
 		s.accounts = accounts;
 		s.told = false;
 		s.wants = null;
-		if (HISTORY_DAYS > 0) s.recording = new Recording(name, s.id.slice(0, 8), s.asked?.what, s.title, accounts);
+		if (HISTORY_DAYS > 0) s.recording = new Recording(name, s.id.slice(0, 8), s.asked?.what, s.title, accounts, s.from.at(-1));
 	}
 	allowed.add(s);
 	s.denied = false;

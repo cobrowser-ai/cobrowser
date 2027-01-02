@@ -68,6 +68,7 @@ import {
 	endIdleAccess,
 	endSession,
 	closeLeftGuests,
+	cameFrom,
 	guestCount,
 	guestInFront,
 	openTabs,
@@ -94,6 +95,7 @@ import {
 } from './history.ts';
 import { ICONS } from './icons.ts';
 import { loginLimit, senderOf } from './login-limit.ts';
+import { addressOf, placeOf } from './address.ts';
 import { decideNote, siteNotesCount, waitingNotes } from './site-notes.ts';
 import { installUpdate, version } from './updates.ts';
 import { handleUpload } from './uploads.ts';
@@ -162,6 +164,8 @@ const neverAsked = (s: Session) => !hasAccess(s) && !s.asked && !s.denied && !s.
 async function handleMcp(req: http.IncomingMessage, res: http.ServerResponse) {
 	const id = req.headers['mcp-session-id'];
 	const existing = typeof id === 'string' ? live.get(id) : undefined;
+	const place = placeOf(addressOf(req.headers['x-forwarded-for'], req.socket.remoteAddress));
+	if (existing) cameFrom(existing.session, place);
 
 	if (req.method !== 'POST') {
 		// GET (the server's stream) and DELETE (end of session) need a session.
@@ -204,6 +208,7 @@ async function handleMcp(req: http.IncomingMessage, res: http.ServerResponse) {
 		}
 	});
 	const session = newSession('');
+	cameFrom(session, place);
 	transport.onclose = () => {
 		const sid = transport.sessionId;
 		if (sid && live.delete(sid)) log(`session ${sid.slice(0, 8)} ended (${live.size} connected)`);
@@ -467,6 +472,8 @@ async function state() {
 				id: sid.slice(0, 8),
 				name: nameOf(server),
 				title: s.title,
+				/** Where its requests came from, the last one last. */
+				from: s.from,
 				since,
 				access,
 				tab: !!tab,

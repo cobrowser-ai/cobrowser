@@ -58,6 +58,8 @@ export type Details = [label: string, text: string][];
 /** More than this is refused, not cut: a cut would be a place to hide something. */
 export const MAX_DETAILS = 20_000;
 const MAX_URL = 8_000;
+/** More addresses than this are left out: who does not come through the proxy can make them up. */
+const MAX_PLACES = 50;
 
 export type Action = {
 	n: number;
@@ -91,6 +93,8 @@ type Info = {
 	asked?: string;
 	/** Allowed with the user's accounts, or in a session without them. Not in recordings from before there was a choice. */
 	accounts?: boolean;
+	/** Where the agent's requests came from meanwhile, in the order first seen. Not in older recordings. */
+	from?: string[];
 	ended?: number;
 	why?: string;
 };
@@ -112,10 +116,10 @@ export class Recording {
 	private pictures = 0;
 	private last: { digest: string; name: string } | null = null;
 
-	constructor(agent: string, session: string, asked?: string, title?: string | null, accounts?: boolean) {
+	constructor(agent: string, session: string, asked?: string, title?: string | null, accounts?: boolean, from?: string) {
 		const started = Date.now();
 		const id = `${new Date(started).toISOString().replace(/\D/g, '')}-${session}`;
-		this.info = { id, agent, title: title ?? undefined, session, started, asked, accounts };
+		this.info = { id, agent, title: title ?? undefined, session, started, asked, accounts, from: from ? [from] : undefined };
 		this.dir = join(DIR, id);
 	}
 
@@ -132,6 +136,18 @@ export class Recording {
 	/** For a title that comes after the user allowed it. */
 	setTitle(title: string | null) {
 		this.info.title = title ?? undefined;
+		this.changed();
+	}
+
+	/** Another address the agent's requests come from. */
+	cameFrom(place: string) {
+		const from = (this.info.from ??= []);
+		if (from.includes(place) || from.length >= MAX_PLACES) return;
+		from.push(place);
+		this.changed();
+	}
+
+	private changed() {
 		if (!this.id) return;
 		try {
 			this.saveInfo();

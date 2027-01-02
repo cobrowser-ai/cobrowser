@@ -487,8 +487,9 @@ function show(state) {
 		c.badge.hidden = !a.shown || !!frame;
 		c.li.className = `${kindOf(a)}${a.shown && !frame ? ' shown' : ''}`;
 		c.name.textContent = a.title || a.name;
-		c.agent.textContent = a.title ? a.name : '';
-		c.agent.hidden = !a.title;
+		// Not what the agent says, as its name is, but what the server sees.
+		const from = fromOf(a.from);
+		c.agent.textContent = a.title ? `${a.name}, from ${from}` : `From ${from}`;
 		c.state.textContent = stateOf(a);
 		c.need.hidden = !a.need;
 		c.needAt = a.need?.at ?? '';
@@ -501,6 +502,12 @@ function show(state) {
 	}
 	showStrip(used, on);
 	mark();
+}
+
+/** The address an agent comes from, and that it came from another one before. */
+function fromOf(from) {
+	const before = from.slice(0, -1);
+	return from.at(-1) + (before.length ? `, before that ${before.length === 1 ? before[0] : `${before.length} others`}` : '');
 }
 
 const first = (text) => text.charAt(0).toUpperCase() + text.slice(1);

@@ -24,6 +24,8 @@
  */
 import { isIP } from 'node:net';
 
+import { addressOf } from './address.ts';
+
 type Size = { size: number; every: number };
 type Bucket = { left: number; at: number };
 
@@ -42,10 +44,7 @@ const waitFor = (left: number, of: Size) => (left >= 1 ? 0 : Math.ceil((1 - left
  * that whole block (a /64) to send from.
  */
 export function senderOf(forwardedFor: string | string[] | undefined, from: string | undefined): string {
-	const last = [forwardedFor ?? ''].flat().join(',').split(',').at(-1)!.trim();
-	const address = (isIP(last) ? last : (from ?? '')).toLowerCase().replace(/%.*$/, '');
-	const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(address);
-	if (mapped) return mapped[1];
+	const address = addressOf(forwardedFor, from);
 	if (isIP(address) !== 6) return address;
 	const [head, tail] = address.split('::');
 	const groups = head ? head.split(':') : [];

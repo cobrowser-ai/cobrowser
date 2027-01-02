@@ -118,6 +118,8 @@ function facts(dl, rows) {
 	dl.hidden = !dl.children.length;
 	return dl;
 }
+/** The address its requests came from, for the list: one, and how many more. */
+const fromOf = (r) => !r.from ? '' : capital(r.from[0]) + (r.from.length > 1 ? ` and ${count(r.from.length - 1, 'other')}` : '');
 const actionsOf = (n, failed) => `${n}${failed ? `, ${failed} failed` : ''}`;
 /** How long it went on and why it ended, or that it is going on still. */
 const timing = (r) => r.running ? [['Status', 'Going on now']] : [['Lasted', lasted(r.ended - r.started)], ['Ended', capital(WHY[r.why] ?? r.why)]];
@@ -151,6 +153,7 @@ function showList(all) {
 			const more = r.sites.length - 4;
 			facts(make('dl', 'facts', '', a), [
 				['Agent', r.title && r.agent],
+				['From', fromOf(r)],
 				['Actions', actionsOf(r.actions, r.failed)],
 				...timing(r),
 				['Sites', r.sites.slice(0, 4).join(', ') + (more > 0 ? ` and ${more} more` : '')]
@@ -277,6 +280,7 @@ function showRecording(r) {
 	const failed = r.actions.filter((a) => a.status === 'failed').length;
 	facts($('facts'), [
 		['Agent', r.title && r.agent],
+		['From', (r.from ?? []).map((p, i) => (i ? p : capital(p))).join(', then ')],
 		['Started', day(r.started)],
 		...timing(r),
 		['Actions', actionsOf(r.actions.length, failed)],

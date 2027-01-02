@@ -97,6 +97,14 @@ your server                                          any device
     `wait_for_access`; until then, the name of its program), as is its
     recording in the history. The title is the agent's own claim: what it
     wants to do first is under it.
+  - Under the title is the address the agent's requests come from, which
+    Cobrowser sees itself, and when that changed, the one before. The history
+    has all of them. One you do not know may mean that someone else has your
+    token. It is a hint, and decides nothing: behind a reverse proxy it is the
+    last address in `X-Forwarded-For`, and who does not come through the proxy
+    can make that up. Docker can put its own address in its place, for an agent on the same
+    computer and on some setups for all of them; the card then says that
+    Docker hides it.
   - Each card says how the agent stands: **Asks for access**, **Has access**,
     **Needs you** (it asked you to do something in the browser, see below),
     **Working**, **Done** (it called `access_done`), **Timed out** (nothing

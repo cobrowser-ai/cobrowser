@@ -4,7 +4,7 @@
 ./build.sh                                   # the base, then the image
 cd base && npm test                          # the launcher and the policy
 cd nas && node --test                        # the filter of system calls
-cd mcp && npm ci && npm run check            # the server's types
+cd mcp && npm ci && npm run check && npm test   # the server's types, and addresses
 ```
 
 - `base/`: what Chrome needs, the screen, VNC, the launcher and the Chrome policy

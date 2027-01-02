@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node src/server.ts",
     "preview": "node preview/run.ts",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --test test/"
   },
   "engines": {
     "node": ">=22.18"
