@@ -362,9 +362,11 @@ your server                                          any device
     socket those are reached through are refused too. So is what an
     administrator does through an ordinary socket: its options for iptables
     and its kin, for IPsec and for TCP's repair mode, and the calls that
-    change a network's devices, addresses and routes. Docker's filter lets
-    all of that pass. One of those kinds of socket is how Chrome gets its
-    list of networks. It has a flag in its place
+    change a network's devices, addresses and routes. And an internet socket
+    is for TCP or UDP, not for another protocol (MPTCP, SCTP, L2TP, ping):
+    for one it does not have, the kernel looks for a module to load.
+    Docker's filter lets all of that pass. One of those kinds of socket is
+    how Chrome gets its list of networks. It has a flag in its place
     (`--allow-loopback-in-peer-connection`), without which a page's first
     WebRTC connection could wait for ever. If the filter cannot be put on, the
     app does not start. (Where Docker is given a filter of your own that allows

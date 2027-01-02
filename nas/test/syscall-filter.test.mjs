@@ -20,7 +20,7 @@ rmSync(directory, { recursive: true });
 
 const ALLOWED = 0x7fff0000;
 const refused = (error) => 0x50000 | error;
-const [EPERM, ENOSYS, EAFNOSUPPORT] = [1, 38, 97];
+const [EPERM, ENOSYS, EPROTONOSUPPORT, EAFNOSUPPORT] = [1, 38, 93, 97];
 const X86_64 = 0xc000003e;
 const call = {
 	ioctl: 16, socket: 41, socketpair: 53, setsockopt: 54, getsockopt: 55, clone: 56, unshare: 272, clone3: 435,
@@ -155,6 +155,35 @@ describe("the container's filter: the rest", () => {
 		for (const kind of others) assert.equal(socket(...kind), refused(EAFNOSUPPORT), kind.join('/'));
 		assert.equal(answer(container, call.socketpair, [UNIX, 1, 0]), ALLOWED);
 		assert.equal(answer(container, call.socketpair, [IPV4, 1, 0]), refused(EAFNOSUPPORT));
+	});
+
+	it('of the internet, allows TCP on a stream and UDP on a datagram socket, and no other protocol', () => {
+		const socket = (family, type, protocol) => answer(container, call.socket, [family, type, protocol]);
+		const [STREAM, DATAGRAM, TCP, UDP] = [1, 2, 6, 17];
+		const others = {
+			MPTCP: [STREAM, 262], SCTP: [STREAM, 132], SMC: [STREAM, 256], 'UDP on a stream': [STREAM, UDP],
+			'UDP-Lite': [DATAGRAM, 136], L2TP: [DATAGRAM, 115], ping: [DATAGRAM, 1], 'ping, IPv6': [DATAGRAM, 58],
+			'TCP on a datagram': [DATAGRAM, TCP], 'a number no protocol has': [STREAM, 263], 'the last number': [DATAGRAM, 0xffffffff],
+		};
+		for (const family of [IPV4, IPV6]) {
+			// Plain, not blocking, closed on exec, and both.
+			for (const flags of [0, 0x800, 0x80000, 0x80800]) {
+				for (const [type, own] of [[STREAM, TCP], [DATAGRAM, UDP]]) {
+					assert.equal(socket(family, type | flags, 0), ALLOWED, `${family}/${type}, left to the kind of socket`);
+					assert.equal(socket(family, type | flags, own), ALLOWED, `${family}/${type}/${own}`);
+				}
+				for (const [what, [type, protocol]] of Object.entries(others)) {
+					assert.equal(socket(family, type | flags, protocol), refused(EPROTONOSUPPORT), `${what}: ${family}/${type}/${protocol}`);
+				}
+			}
+		}
+		// The protocol is 32 bits to the kernel: what a program puts above them changes nothing.
+		const above = 0x7_0000_0000n;
+		assert.equal(socket(IPV4, STREAM, above + 6n), ALLOWED);
+		assert.equal(socket(IPV6, DATAGRAM, above), ALLOWED);
+		assert.equal(socket(IPV4, STREAM, above + 262n), refused(EPROTONOSUPPORT));
+		// A Unix socket's protocol is not looked at, and the kernel has one only.
+		assert.equal(socket(UNIX, STREAM, 1), ALLOWED);
 	});
 
 	it("allows the three namespaces Chrome's sandbox is made of, and no other", () => {

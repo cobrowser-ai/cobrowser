@@ -26,6 +26,11 @@
 //   dialog for a passkey or a security key never comes up, so it gets that
 //   one. The one for its list of networks is the one for traffic control too,
 //   so that stays shut, and start.sh gives Chrome a flag for what it lacks.
+// - A socket of the internet is for TCP or UDP, and for no other protocol that
+//   the same two kinds of socket can ask for: MPTCP, SCTP, UDP-Lite, L2TP,
+//   ICMP's ping. For one it does not have, the kernel looks for a module to
+//   load, whoever asks. Nothing here asks for another (tried), and Docker's
+//   filter lets them all pass.
 // - An administrator has older doors too, on a socket that is allowed: options
 //   of a socket (setsockopt, getsockopt) for packet filters (iptables and its
 //   kin, IPVS), for IPsec policy and for TCP's repair mode, and calls on a
@@ -46,6 +51,7 @@ import { join } from 'node:path';
 
 const EPERM = 1;
 const ENOSYS = 38;
+const EPROTONOSUPPORT = 93;
 const EAFNOSUPPORT = 97;
 
 /** What Docker refuses whatever the arguments, with each call's number on x86-64. */
@@ -83,6 +89,7 @@ const ANY = NOT_FOR_CHROME | NEW.user | NEW.process | NEW.network;
 
 const [UNIX, IPV4, IPV6, NETLINK] = [1, 2, 10, 16];
 const [STREAM, DATAGRAM] = [1, 2];
+const [TCP, UDP] = [6, 17];
 /** Of the sockets to the kernel itself (netlink), the one it tells of devices on. */
 const DEVICES = 15;
 
@@ -125,7 +132,10 @@ const JUMP = { is: 0x15, over: 0x25, has: 0x45 };
 const when = (test, k, then) => [[JUMP[test], 0, then.length, k >>> 0], ...then];
 const X86_64 = 0xc000003e;
 
-const tcpOrUdp = [argument(1), only(0xf), ...when('is', STREAM, [allow]), ...when('is', DATAGRAM, [allow]), refuse(EPERM)];
+// A stream is for TCP and a datagram for UDP, named or left to the kind of socket (0). "Protocol not supported" is
+// what a kernel without the others says.
+const protocol = (own) => [argument(2), ...when('is', 0, [allow]), ...when('is', own, [allow]), refuse(EPROTONOSUPPORT)];
+const tcpOrUdp = [argument(1), only(0xf), ...when('is', STREAM, protocol(TCP)), ...when('is', DATAGRAM, protocol(UDP)), refuse(EPERM)];
 // "Not permitted" is what the kernel itself says to whoever is not the administrator.
 const options = [
 	argument(1),
